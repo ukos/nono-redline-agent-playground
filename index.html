@@ -136,7 +136,7 @@
       <button id="startbtn" class="widebtn" type="button">はじめる</button>
       <button id="continuebtn" class="widebtn" type="button">つづける</button>
     </div>
-    <div class="version">REDLINE AGENT prototype v1.33</div>
+    <div class="version">REDLINE AGENT prototype v1.34</div>
   </div>
   <div id="confirm" class="overlay hidden">
     <div class="otitle" id="confirmtitle">確認 1 / 3</div>
@@ -336,9 +336,9 @@ newStageWorld({ bg: 0xcfae82, fogNear: 26, fogFar: 90,           // stage 4: lat
 newStageWorld({ bg: 0xd2bd94, fogNear: 26, fogFar: 90,           // stage 5: old town market (v1.33: strong sun, real shade; the old light burned the street out to white)
                 hemiSky: 0xc3cddd, hemiGround: 0xa58358, hemiInt: 0.68,
                 sunCol: 0xffe4b4, sunInt: 0.98, sunPos: [15, 30, 11] });
-newStageWorld({ bg: 0x0d1622, fogNear: 24, fogFar: 80,           // stage 6: container port at night, sea-fog air
-                hemiSky: 0x8fa8c8, hemiGround: 0x11161c, hemiInt: 0.8,
-                sunCol: 0xcfe0ff, sunInt: 0.7, sunPos: [-14, 30, -8] });
+newStageWorld({ bg: 0x26384a, fogNear: 24, fogFar: 88,           // stage 6: container port at night (v1.34: fog lit by the yard's lamps)
+                hemiSky: 0x8ea6bd, hemiGround: 0x2a2f33, hemiInt: 0.80,
+                sunCol: 0xb9d0ec, sunInt: 0.50, sunPos: [15, 27, 12] });
 newStageWorld({ bg: 0x2c3550, fogNear: 24, fogFar: 84,           // stage 7: bridge at dusk, sea air
                 hemiSky: 0xd9a37e, hemiGround: 0x1c2733, hemiInt: 0.9,
                 sunCol: 0xffb37a, sunInt: 0.8, sunPos: [-20, 18, -14] });
@@ -600,7 +600,7 @@ function buildWeatherParticles(){
 function updateWeatherParticles(dt){
   if (!wPts) buildWeatherParticles();
   var cfg = W.cfg, P = W_PARTICLES[cfg.type];
-  var show = (S.phase === 'play' || S.phase === 'cutin') && W.intensity > 0.02;
+  var show = (S.phase === 'play' || S.phase === 'cutin') && W.intensity > 0.02 && !stageWorlds[curStage].mist; // v1.34: the port draws its own drifting banks
   wPts.visible = !!show;
   if (!show) return;
   var mat = wPts.material;
@@ -1533,6 +1533,8 @@ var TERRAIN = {
   4: { style: 'souk', half: 13, inner: 6.4, outerFrom: 6.4, img: ['field_clay', 'field_soil', 'field_cliff'],
        sandA: 0xb4925f, sandB: 0xcbab78, pan: 0xb4925f, rockTint: 0x8d948a, skyTop: 0x6f97bd, skyMid: 0xb9bfb8, haze: 0xd2bd94, glow: 0.8,
        shadow: { back: 16, ahead: 52, half: 22, step: 8 } },
+  5: { style: 'port', half: 34, inner: 9.0, outerFrom: 9.0, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x0f1b29, skyMid: 0x1e2f3d, haze: 0x26384a, glow: 0,
+       shadow: { back: 16, ahead: 52, half: 26, step: 8 } },
   9: { style: 'jungle', key: 'comms', pad: [80, 141], half: 40, inner: 9.0, outerFrom: 10.2, img: ['field_soil', 'field_grass', 'field_cliff'],
        sandA: 0x5d442b, sandB: 0x7d6040, pan: 0x5d442b, rockTint: 0x8d948a,
        mesaH: 4.6, duneH: 0, skyTop: 0xb6c6bf, skyMid: 0x9aafa3, haze: 0x7f9a80, glow: 0.5,
@@ -1579,24 +1581,27 @@ var tShadowChunk = (function(){
    fills the screen), 'wall' (sand + layered rock by slope), 'rock'
    (free-standing rock, sand at its foot and on its ledges), 'rust' --- */
 function terrainMaterial(cfg, kind, opt){
-  var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, vertexColors: kind === 'ruinwall' || kind === 'adobe' || kind === 'wood', side: kind === 'rust' || kind === 'ruinwall' ? THREE.DoubleSide : THREE.FrontSide });
-  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', souk = cfg.style === 'souk', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins || souk;
+  var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, vertexColors: kind === 'ruinwall' || kind === 'adobe' || kind === 'wood' || kind === 'box' || kind === 'gear' || kind === 'stencil', side: kind === 'rust' || kind === 'ruinwall' ? THREE.DoubleSide : THREE.FrontSide });
+  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', souk = cfg.style === 'souk', port = cfg.style === 'port', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins || souk;
   m.onBeforeCompile = function(sh){
     var U = sh.uniforms; U.uTime = tTime;
-    U.tN = { value: tNoiseTex }; if (city){ U.tB = { value: tCity.tex }; U.uL = tCity.uL; U.uC = tCity.uC; } else U.tClay = { value: tImage(cfg.img[0]) };
+    U.tN = { value: tNoiseTex }; if (city){ U.tB = { value: tCity.tex }; U.uL = tCity.uL; U.uC = tCity.uC; } else if (port) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tPort[k]; }); else if (cfg.img.length) U.tClay = { value: tImage(cfg.img[0]) };
     U.cA = { value: new THREE.Color(cfg.sandA) }; U.cB = { value: new THREE.Color(cfg.sandB) }; U.cPan = { value: new THREE.Color(cfg.pan) };
-    if (rocky){ U.tStrata = { value: tImage(cfg.img[1]) }; U.tRed = { value: tImage(cfg.img[2]) }; U.cRock = { value: new THREE.Color(cfg.rockTint) }; }
+    if (rocky && cfg.img.length){ U.tStrata = { value: tImage(cfg.img[1]) }; U.tRed = { value: tImage(cfg.img[2]) }; U.cRock = { value: new THREE.Color(cfg.rockTint) }; }
     if (opt && opt.body !== undefined) U.cBody = { value: new THREE.Color(opt.body) };
     sh.vertexShader = (ground ? 'attribute float ao; varying float vAo;\n' : '') + 'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' +
       sh.vertexShader.replace('#include <begin_vertex>', ['#include <begin_vertex>',
         'vec4 tw = vec4(transformed, 1.0); vec3 tn = objectNormal;',
         '#ifdef USE_INSTANCING', 'tw = instanceMatrix * tw; tn = mat3(instanceMatrix) * tn;', '#endif',
         'vLy = (mat3(modelMatrix) * transformed).y; vWp = (modelMatrix * tw).xyz; vWn = normalize(mat3(modelMatrix) * tn);',
-        ground ? 'vAo = ao;' : ''].join('\n'));
+        ground ? 'vAo = ao;' : '', port && kind === 'box' ? 'vCu = cuv;' : '', kind === 'stencil' ? 'vCu = cuv; vTu = uv;' : ''].join('\n'));
+    if (kind === 'stencil'){ sh.vertexShader = 'attribute vec3 cuv; varying vec3 vCu; varying vec2 vTu;\n' + sh.vertexShader; U.tDec = { value: portDecalTexture() }; }
+    if (port && kind === 'box') sh.vertexShader = 'attribute vec3 cuv; varying vec3 vCu;\n' + sh.vertexShader;
     var f = [
       'vec3 gn = normalize(vWn); vec3 vd = vWp - cameraPosition; float dist = length(vd);',
       'vec4 n1 = texture2D(tN, vWp.xz * 0.0011), n2 = texture2D(tN, vWp.xz * 0.013 + 0.37);',
       'float grain = texture2D(tN, vWp.xz * 0.11).b, n3 = texture2D(tN, vWp.xz * 0.034).r;'];
+    if (port) f = f.concat(portShade(kind)); else {
     if (city) f.unshift('vec3 em = vec3(0.0);'); if (city) f = f.concat(cityShade(kind)); else if (ruins) f = f.concat(ruinsShade(kind)); else if (souk) f = f.concat(soukShade(kind)).map(function(t){ return t.replace('GRAINX', 'max(g1, g2) * 0.5 + min(g1, g2) * 0.5'); }); else if (jungle) f = f.concat(kind === 'paint' || kind === 'cloth' || kind === 'conc' ? facilityShade(kind) : jungleShade(kind, cfg)).map(function(t){ return t.replace(/PADZ/g, cfg.pad ? 'vec2(' + cfg.pad.map(function(v){ return v.toFixed(1); }).join(',') + ')' : '').replace('BARKUV', opt && opt.lying ? 'vec2(vWp.y + vWp.z, vWp.x)' : 'vec2(vWp.x + vWp.z, vWp.y)'); });
     else {
     f.push(
@@ -1629,12 +1634,13 @@ function terrainMaterial(cfg, kind, opt){
       'vec3 bd = mix(cBody, rust, ru); bd *= 0.80 + 0.32 * r2.b; bd = mix(bd, vec3(0.13, 0.10, 0.085), smoothstep(0.35, 0.80, r1.b) * smoothstep(0.55, 1.05, vLy) * 0.55);',
       'float ds = max(smoothstep(0.80, 0.98, gn.y) * (0.30 + 0.45 * smoothstep(0.30, 0.70, n3)), 1.0 - smoothstep(0.02, 0.30, vLy + (r2.g - 0.5) * 0.25)); col = mix(bd, col, ds);');
     }
+    }
     if (ground) f.push('col *= vAo;');
-    f.push('diffuseColor.rgb = col;');
+    f.push('diffuseColor.rgb = col;'); if (kind === 'stencil') f.push('diffuseColor.a = stencil;');
     sh.fragmentShader = 'uniform sampler2D tN, tClay; uniform vec3 cA, cB, cPan; uniform float uTime;\n' + (ground ? 'varying float vAo;\n' : '') +
       (rocky ? 'uniform sampler2D tStrata, tRed; uniform vec3 cRock;\n' : '') + (opt && opt.body !== undefined ? 'uniform vec3 cBody;\n' : '') +
-      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : '') +
-      sh.fragmentShader.replace('#include <emissivemap_fragment>', city ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
+      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : port ? PORT_GLSL + '\n' + (kind === 'box' ? 'varying vec3 vCu;\n' : kind === 'stencil' ? 'varying vec3 vCu; varying vec2 vTu; uniform sampler2D tDec;\n' : '') : '') +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', city || port ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
         .replace('#include <lights_phong_pars_fragment>', THREE.ShaderChunk.lights_phong_pars_fragment.replace(/reflectedLight\.directSpecular \+=[^;]*;/, '')) // nothing here shines
         .replace('#include <shadowmap_pars_fragment>', tShadowChunk)
         .replace('#include <normal_fragment_maps>', [
@@ -1650,6 +1656,7 @@ function outerRelief(cfg, x, z){ // height added to groundY beyond the lanes
   if (cfg.style === 'jungle') return jungleRelief(cfg, x, z);
   if (cfg.style === 'ruins') return ruinsRelief(cfg, x, z);
   if (cfg.style === 'souk') return -0.03;
+  if (cfg.style === 'port') return x < PORT_EDGE ? -3.2 : -0.02;
   var ax = Math.abs(x);
   if (ax <= cfg.outerFrom) return 0;
   var sd = x < 0 ? 57 : 0;
@@ -1725,7 +1732,7 @@ function buildTerrainGround(w, cfg){
     var me = new THREE.Mesh(g, mats[pt[2]]); me.receiveShadow = true; me.castShadow = pt[2] === 'wall'; me.name = 'terrain-' + pt[2]; me.userData.span = [z0 + ra * dz, z0 + rb * dz];
     w.group.add(me);
   });
-  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else if (cfg.style === 'souk') buildSouk(w, cfg); else buildTerrainLitter(w, cfg);
+  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else if (cfg.style === 'souk') buildSouk(w, cfg); else if (cfg.style === 'port') buildPortSite(w, cfg); else buildTerrainLitter(w, cfg);
 }
 /* --- layered rock: a rounded block cut into beds, one welded surface --- */
 function mergeGeos(list){
@@ -1867,7 +1874,7 @@ function skyStrip(cfg){ // 120 degrees wide, 20 high; bottom edge = 0 degrees
 }
 function buildTerrainSky(w, cfg){
   var mat = new THREE.ShaderMaterial({ depthWrite: false, side: THREE.BackSide,
-    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'souk' ? soukStrip() : cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
+    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'port' ? portStrip() : cfg.style === 'souk' ? soukStrip() : cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
                 uDust: { value: 0 }, uSun: { value: new THREE.Vector3().fromArray(w.env.sunPos).normalize() } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
     fragmentShader: [
@@ -1935,7 +1942,7 @@ function terrainFrame(){
   if (w.sky) w.sky.material.uniforms.uDust.value = W.intensity;
   var reach = scene.fog.far - 8; // nothing past the fog's end is drawn: it could only cut holes in the far view
   w.group.children.forEach(function(m){ var sp = m.userData.span; if (sp) m.visible = sp[1] > S.pz - 16 && sp[0] < S.pz + Math.min(reach, m.userData.far || (m.isInstancedMesh ? 55 : 86)); }); // past the fog's end nothing is drawn
-  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w); else if (cfg.style === 'souk') soukFrame();
+  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w); else if (cfg.style === 'souk') soukFrame(); else if (cfg.style === 'port') portFrame(w);
   if (!cfg.shadow) return;
   var s = cfg.shadow, at = Math.round(S.pz / s.step) * s.step;
   if (w.shadowAt === at) return;
@@ -2730,6 +2737,146 @@ function soukStrip(){ // far view: a mud-brick citadel on its hill, wind towers,
   for (var i = 0; i < 44; i++){ var b = -59 + i * 2.7 + tHash(i, 51), h = 2.0 + tHash(i, 52) * 2.6 + (Math.abs(b) > 14 ? 0.8 : 0), wd = 2.2 + tHash(i, 53) * 1.6; box(b, wd, 0, h, tHash(i, 54) < 0.5 ? 'rgb(176,146,106)' : 'rgb(190,162,122)', tHash(i, 55) < 0.4); holes(b, wd, 0.3, h, 'rgba(84,60,40,0.5)', i * 7); if (tHash(i, 56) < 0.22) box(b + 0.3, 0.8, h, h + 1.9, 'rgb(170,140,100)', 0); else if (tHash(i, 56) < 0.34){ g.fillStyle = 'rgb(182,152,112)'; g.beginPath(); g.ellipse(X(b), Y(h), 0.8 * D, 0.8 * E, 0, Math.PI, 0); g.fill(); } }
   for (i = 0; i < 16; i++){ var pa = -50 + i * 6.6 + tHash(i, 57) * 3; if (Math.abs(pa) < 3) continue; var ph = 4.6 + tHash(i, 58) * 1.8; g.strokeStyle = 'rgb(112,98,66)'; g.lineWidth = 4; g.beginPath(); g.moveTo(X(pa), Y(0)); g.quadraticCurveTo(X(pa + 0.2), Y(ph * 0.6), X(pa + 0.35), Y(ph)); g.stroke(); g.strokeStyle = 'rgb(104,112,70)'; g.lineWidth = 3; for (var f = 0; f < 11; f++){ var an = f / 10 * Math.PI, ex = Math.cos(an) * 1.5, ey = Math.sin(an) * 0.9; g.beginPath(); g.moveTo(X(pa + 0.35), Y(ph)); g.quadraticCurveTo(X(pa + 0.35 + ex * 0.6), Y(ph + ey + 0.35), X(pa + 0.35 + ex), Y(ph + ey - 0.75)); g.stroke(); } }
   var im = g.getImageData(0, 0, W0, H0), d = im.data; for (var yy = 0; yy < H0; yy++){ var kk = 0.92 * smooth01(((H0 - yy) * 20 / H0 - 0.1) / 4.6); for (var xx = 0; xx < W0; xx++) d[(yy * W0 + xx) * 4 + 3] *= kk; } g.putImageData(im, 0, 0);
+  var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+}
+/* ===== v1.34: CONTAINER PORT (stage 6) for the sculpted terrain =====
+   A wet quay at night. The ground shader is given the nearest container
+   boxes, floodlights and glints each frame, so puddles mirror the real
+   maze (no second drawing of the scene). Boxes keep the ISO size the
+   rules use: 2.44 x 2.6 x 6.06. The sea is on the -x side. */
+var PORT_NB = 14, PORT_NP = 6, PORT_EDGE = -18.6;
+var tPort = { lights: [], lamps: [], boxes: [], uL: { value: [] }, uC: { value: [] }, uB: { value: [] }, uBC: { value: [] }, uP: { value: [] }, uPC: { value: [] } };
+(function(){ var i; for (i = 0; i < CITY_N; i++){ tPort.uL.value.push(new THREE.Vector4(0, -50, 0, 1)); tPort.uC.value.push(new THREE.Vector3()); } for (i = 0; i < PORT_NB; i++){ tPort.uB.value.push(new THREE.Vector4(0, -500, 1, 1)); tPort.uBC.value.push(new THREE.Vector4()); } for (i = 0; i < PORT_NP; i++){ tPort.uP.value.push(new THREE.Vector3(0, -50, 0)); tPort.uPC.value.push(new THREE.Vector3()); } })();
+var PORT_GLSL = [
+  'uniform vec4 uL[' + CITY_N + ']; uniform vec3 uC[' + CITY_N + ']; uniform vec4 uB[' + PORT_NB + ']; uniform vec4 uBC[' + PORT_NB + ']; uniform vec3 uP[' + PORT_NP + ']; uniform vec3 uPC[' + PORT_NP + '];',
+  'float ch(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+  CITY_GLSL.slice(CITY_GLSL.indexOf('vec3 cityStreaks('), CITY_GLSL.indexOf('vec3 cityPool(')),
+  'vec3 portLit(vec3 p, vec3 n){ vec3 c = vec3(0.0); for (int i = 0; i < ' + PORT_NP + '; i++) { vec3 d = uP[i] - p; float l2 = dot(d, d); c += uPC[i] * max(dot(n, d) / sqrt(l2), 0.0) / (1.0 + l2 / 46.0); } return c; }',
+  /* a ray leaving the quay: the first container face it meets, else the lit fog */
+  'vec3 portMirror(vec3 p, vec3 r, float bl, out float hit){ vec3 sky = mix(vec3(0.185, 0.245, 0.290), vec3(0.085, 0.125, 0.170), clamp(r.y * 1.5, 0.0, 1.0)), c = sky; hit = 60.0; vec2 iv = 1.0 / (r.xz + vec2(1e-4));',
+  ' for (int i = 0; i < ' + PORT_NB + '; i++) { vec2 o = p.xz - uB[i].xy, t1 = (-uB[i].zw - o) * iv, t2 = (uB[i].zw - o) * iv, a = min(t1, t2), b = max(t1, t2); float tn = max(a.x, a.y), tf = min(b.x, b.y); if (tn < 0.01 || tn > tf || tn > hit) continue; float y = p.y + r.y * tn; if (y > uBC[i].w) continue; hit = tn;',
+  '  vec2 q = o + r.xz * tn; float sd = step(a.y, a.x), u = mix(q.x, q.y, sd); vec3 n = mix(vec3(0.0, 0.0, -sign(r.z)), vec3(-sign(r.x), 0.0, 0.0), sd); float rb = mix(0.74 + 0.30 * smoothstep(-0.2, 0.2, sin(u * 22.4)), 0.89, bl), rail = 1.0 - 0.45 * step(2.42, mod(y, 2.6));',
+  '  vec3 w = p + r * tn; c = uBC[i].rgb * rb * rail * (vec3(0.20, 0.25, 0.31) + portLit(w, n) * 1.25); c = mix(c, sky, clamp(tn / 46.0, 0.0, 1.0)); } return c; }'
+].join('\n');
+function portShade(kind){
+  if (kind === 'floor' || kind === 'wall') return [
+    'float hgt = 0.0; vec2 rip = vec2(0.0); float ax = abs(vWp.x), fine = texture2D(tN, vWp.xz * 0.31).g, farF = 1.0 - smoothstep(18.0, 42.0, dist), aa = 0.012 + dist * 0.0018;',
+    'vec2 sz = vec2(5.9, 7.4), g = (vWp.xz + vec2(2.95, 1.0)) / sz, id = floor(g), fr = abs(fract(g) - 0.5) * sz; float sh = ch(id), ed = min(sz.x * 0.5 - fr.x, sz.y * 0.5 - fr.y) + (fine - 0.5) * 0.05;',
+    'vec3 col = vec3(0.275, 0.288, 0.296) * (0.84 + 0.22 * sh) * (0.66 + 0.30 * grain + 0.34 * fine) * (0.82 + 0.34 * n2.g); col *= 1.0 - 0.62 * (1.0 - smoothstep(0.015, 0.050 + dist * 0.002, ed)); col = mix(col, vec3(0.085, 0.080, 0.075), smoothstep(0.60, 0.86, n2.b * 0.6 + n3 * 0.4) * 0.40);',
+    'float ck = abs(n2.a * 0.55 + n3 * 0.45 - 0.5); col *= 1.0 - 0.5 * (1.0 - smoothstep(0.002, 0.009, ck)) * smoothstep(0.40, 0.58, n1.a) * (1.0 - smoothstep(9.0, 17.0, dist));',
+    /* paint: yard lines, slot corners, a zebra walkway, all scuffed */
+    'float worn = smoothstep(0.26, 0.54, n3 * 0.55 + fine * 0.45); float yl = 1.0 - smoothstep(0.085, 0.085 + aa, abs(ax - 8.72)); vec2 sl = vec2(ax - 4.55, (fract(vWp.z / 8.5) - 0.5) * 8.5); float slot = max((1.0 - smoothstep(0.05, 0.05 + aa, abs(sl.x))) * step(2.6, abs(sl.y)), (1.0 - smoothstep(0.05, 0.05 + aa, abs(abs(sl.y) - 4.2))) * step(abs(sl.x), 0.62)); col = mix(col, vec3(0.62, 0.47, 0.12), max(yl, slot * 0.8) * worn * 0.85);',
+    'for (int k = 0; k < 2; k++) { float zz = vWp.z - (k == 0 ? 24.0 : 121.0); if (abs(zz) < 1.6) { float zb = step(ax, 8.4) * smoothstep(0.0, aa * 2.0, 0.26 - abs(fract(vWp.x / 1.02) - 0.5) * 1.02) * (1.0 - smoothstep(1.35, 1.35 + aa, abs(zz))); col = mix(col, vec3(0.55, 0.57, 0.57), zb * worn * 0.8); } }',
+    /* flush crane rails */
+    'float rl = abs(ax - 13.5); col = mix(col, vec3(0.06), 1.0 - smoothstep(0.10, 0.12, rl)); col = mix(col, vec3(0.42, 0.44, 0.46), 1.0 - smoothstep(0.035, 0.05, rl));',
+    'float pn = n1.b * 0.66 + n2.r * 0.29 + n3 * 0.05, pu = smoothstep(0.500, 0.545, pn - 0.020 * (1.0 - smoothstep(0.0, 0.3, ed))), wet = 0.44 + 0.40 * smoothstep(0.30, 0.52, pn);',
+    'col *= 1.0 - 0.34 * max(wet * 0.6, pu); vec2 nn = (vec2(fine, texture2D(tN, vWp.xz * 0.27 + 0.4).r) - 0.5) * 0.09 * farF * (1.0 - pu) + (vec2(n3, grain) - 0.5) * 0.016 * (1.0 - 0.75 * pu); nn += pu * 0.006 * vec2(sin(vWp.z * 5.0 + uTime * 1.7 + vWp.x * 2.0), cos(vWp.x * 6.0 - uTime * 1.3));',
+    'vec3 rn = normalize(vec3(nn.x, 1.0, nn.y)), rr = reflect(vd / dist, rn); rr.y = max(rr.y, 0.015); float nv = clamp(-vd.y / dist, 0.0, 1.0), kr = mix(0.24, 1.0, pow(1.0 - nv, 2.3)) * mix(wet * 0.50, 0.96, pu), ht; vec3 rf = portMirror(vWp, rr, 1.0 - pu, ht); rf += cityStreaks(vWp, rr, mix(1.0, 0.14, pu)) * mix(0.9, 1.2, pu) * mix(0.22, 1.0, smoothstep(9.0, 40.0, ht));',
+    'vec3 em = rf * kr + col * portLit(vWp, vec3(0.0, 1.0, 0.0)) * 1.55; col *= 1.0 - kr * 0.6;'];
+  if (kind === 'water') return ['float hgt = 0.0; vec2 rip = vec2(0.0); vec2 wv = vWp.xz * 0.05; vec4 w1 = texture2D(tN, wv + uTime * vec2(0.0021, 0.0033)), w2 = texture2D(tN, wv * 2.3 - uTime * vec2(0.004, 0.0017)); vec2 nn = (w1.rg + w2.ba - 1.0) * 0.34; vec3 rr = reflect(vd / dist, normalize(vec3(nn.x, 1.0, nn.y))); rr.y = max(rr.y, 0.02); vec3 col = vec3(0.012, 0.022, 0.030), em = mix(vec3(0.030, 0.050, 0.066), vec3(0.185, 0.245, 0.290), pow(1.0 - clamp(-vd.y / dist, 0.0, 1.0), 2.5)) * (0.8 + 0.5 * w2.r) + cityStreaks(vWp, rr, 0.9) * 0.7;'];
+  var sten = kind === 'stencil', box = kind === 'box' || sten; // the lettering is paint: same ribs, rust, lamps and shadow as the wall under it
+  return [
+    'float hgt = 0.0; vec2 rip = vec2(0.0); float nearF = 1.0 - smoothstep(14.0, 40.0, dist); vec2 suv = abs(gn.y) > 0.6 ? vWp.xz : (abs(gn.x) > abs(gn.z) ? vWp.zy : vWp.xy); float s1 = texture2D(tN, suv * vec2(0.075, 0.0055)).r, s2 = texture2D(tN, suv * 0.030 + 0.2).g, s3 = texture2D(tN, suv * 0.21).b, s4 = texture2D(tN, suv * 0.009 + 0.5).a; vec3 col = vec3(1.0);',
+    box ? 'float ru = fract(vCu.x / 0.28), rib = smoothstep(0.10, 0.26, ru) * (1.0 - smoothstep(0.60, 0.76, ru)) * step(0.5, vCu.z); hgt = rib * 0.036 * nearF; col *= 1.0 - 0.26 * step(0.5, vCu.z) * (1.0 - rib) * (0.35 + 0.65 * (1.0 - smoothstep(26.0, 60.0, dist)));' : '',
+    'col *= 0.76 + 0.24 * s1 + 0.16 * s3; vec3 pc = vColor; float edge = ' + (box ? 'max(1.0 - smoothstep(0.0, 0.42, vCu.y), smoothstep(2.25, 2.55, vCu.y))' : '0.25') + ', rk = s1 * 0.44 + s2 * 0.20 + s3 * 0.22 + s4 * 0.14 + 0.115 * edge, rust = smoothstep(0.610, 0.690, rk); vec3 rc = mix(vec3(0.20, 0.095, 0.050), vec3(0.42, 0.215, 0.105), s3);',
+    'pc = mix(pc, pc * 0.72 + vec3(0.045), smoothstep(0.42, 0.62, s4) * 0.5); col = mix(pc * col, rc * (0.7 + 0.5 * s1), rust * 0.80); col = mix(col, rc * 0.8, smoothstep(0.52, 0.80, s1) * smoothstep(0.35, 0.6, s4) * 0.30); hgt += (1.0 - rust) * 0.006 * nearF;',
+    sten ? 'float chip = smoothstep(0.30, 0.52, s3 * 0.55 + s2 * 0.45), stencil = texture2D(tDec, vTu).a * (1.0 - 0.92 * smoothstep(0.595, 0.665, rk)) * (0.70 + 0.26 * chip) * (0.86 + 0.14 * rib);' : '',
+    'float wt = smoothstep(0.5, 0.95, gn.y); col *= 1.0 - 0.28 * wt; col *= 0.74 + 0.26 * smoothstep(0.0, 1.3, vWp.y);',
+    'vec3 em = col * portLit(vWp, gn) * 1.55; vec3 rr = reflect(vd / dist, gn); float fz = pow(1.0 - clamp(dot(-vd / dist, gn), 0.0, 1.0), 3.0); em += vec3(0.15, 0.205, 0.25) * (0.05 + 0.32 * fz) * (1.0 - rust) * (0.6 + 0.6 * wt) * (0.7 + 0.5 * s1); if (wt > 0.1) em += cityStreaks(vWp, vec3(rr.x, max(rr.y, 0.05), rr.z), 0.8) * 0.16 * wt * smoothstep(0.40, 0.62, s2);'];
+}
+var PORT_PAINT = [0x9c3f2e, 0x2c5f92, 0x3d7046, 0x7b858c, 0xa07a2e, 0x7a3450, 0xb0672c];
+function boxGeoAdd(P, x0, y0, z0, x1, y1, z1, c, rib){ // six faces; rib: corrugated (u runs along the longer way)
+  var L = [[[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0]], [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0]], [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1]], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1]], [[x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0]], [[x0, y0, z1], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [0, -1, 0]]];
+  L.forEach(function(f, i){ [0, 1, 2, 0, 2, 3].forEach(function(n){ var v = f[n]; P.p.push(v[0], v[1], v[2]); P.n.push(f[4][0], f[4][1], f[4][2]); P.c.push(c.r, c.g, c.b); P.u.push(f[4][0] !== 0 || f[4][1] !== 0 ? v[2] : v[0], f[4][1] !== 0 ? 1.2 : v[1] - P.y0, rib && (rib === 1 || i !== 2) ? 1 : 0); }); });
+}
+function portBuf(P){ var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(P.c, 3)); g.setAttribute('cuv', new THREE.Float32BufferAttribute(P.u, 3)); return g; }
+/* one ISO box standing at the origin: recessed corrugated walls in a frame of posts, rails and castings; doors at -z */
+function portBox(k, y0, P){
+  P = P || { p: [], n: [], c: [], u: [] }; P.y0 = y0; var col = new THREE.Color(PORT_PAINT[k % 7]), fr = col.clone().multiplyScalar(0.80), dk = new THREE.Color(0x2b3036), X = 1.22, Z = 3.03, H = 2.6, door = k % 4 !== 3;
+  function b(a0, b0, c0, a1, b1, c1, c, r){ boxGeoAdd(P, a0, y0 + b0, c0, a1, y0 + b1, c1, c, r); }
+  b(-X + 0.05, 0.12, -Z + 0.06, X - 0.05, H - 0.05, Z - 0.06, col, door ? 2 : 1);
+  [-1, 1].forEach(function(s){ [-1, 1].forEach(function(t){ b(s > 0 ? X - 0.14 : -X, 0, t > 0 ? Z - 0.14 : -Z, s > 0 ? X : -X + 0.14, H, t > 0 ? Z : -Z + 0.14, fr); [0, H - 0.13].forEach(function(y){ b(s > 0 ? X - 0.17 : -X - 0.012, y, t > 0 ? Z - 0.19 : -Z - 0.012, s > 0 ? X + 0.012 : -X + 0.17, y + 0.13, t > 0 ? Z + 0.012 : -Z + 0.19, dk); }); });
+    b(s > 0 ? X - 0.09 : -X, 0.0, -Z, s > 0 ? X : -X + 0.09, 0.16, Z, fr); b(s > 0 ? X - 0.08 : -X, H - 0.10, -Z, s > 0 ? X : -X + 0.08, H, Z, fr); b(-X, 0.0, s > 0 ? Z - 0.09 : -Z, X, 0.15, s > 0 ? Z : -Z + 0.09, fr); b(-X, H - 0.13, s > 0 ? Z - 0.09 : -Z, X, H, s > 0 ? Z : -Z + 0.09, fr); });
+  if (door){ var st = new THREE.Color(0x9aa2a8); b(-0.02, 0.16, -Z + 0.02, 0.02, H - 0.14, -Z + 0.05, dk); [-0.86, -0.34, 0.34, 0.86].forEach(function(x){ b(x - 0.022, 0.12, -Z - 0.005, x + 0.022, H - 0.10, -Z + 0.035, st); [0.45, 1.35, 2.2].forEach(function(y){ b(x - 0.05, y, -Z - 0.012, x + 0.05, y + 0.07, -Z + 0.04, dk); }); b(x - 0.02, 1.02, -Z - 0.035, x + 0.24 * (x > 0 ? -1 : 1), 1.07, -Z - 0.008, st); }); [0.75, 1.5, 2.1].forEach(function(y){ b(-X + 0.15, y, -Z + 0.03, -0.05, y + 0.05, -Z + 0.056, fr); b(0.05, y, -Z + 0.03, X - 0.15, y + 0.05, -Z + 0.056, fr); }); }
+  return P;
+}
+/* invented lines and numbers, stencilled on: one canvas */
+var PORT_NAMES = ['NONO LINE', 'KUJIRA', 'HALCYON', 'MERIDIA', 'AOBA SEA', 'TERN & CO', 'ORCA-7', 'NORDLYS'];
+function portDecalTexture(){ var c = document.createElement('canvas'); c.width = 1024; c.height = 1024; var g = c.getContext('2d'); g.textBaseline = 'middle'; PORT_NAMES.forEach(function(n, i){ var y = i * 128; g.fillStyle = 'rgba(236,238,234,0.92)'; g.textAlign = 'left'; g.font = '900 92px sans-serif'; var wd = Math.min(1, 610 / g.measureText(n).width); g.save(); g.translate(8, y + 66); g.scale(wd, 1); g.fillText(n, 0, 0); g.restore(); g.font = '700 40px sans-serif'; g.fillText('NNOU ' + (100000 + Math.floor(tHash(i, 5) * 899999)) + ' ' + (i % 10), 660, y + 40); g.font = '700 30px sans-serif'; g.fillText('22G1  MAX 30480 KG', 660, y + 88); });
+  g.globalCompositeOperation = 'destination-out'; for (var i = 0; i < 2600; i++){ g.fillStyle = 'rgba(0,0,0,' + (0.25 + 0.6 * tHash(i, 9)) + ')'; g.fillRect(tHash(i, 6) * 1024, tHash(i, 7) * 1024, 1 + tHash(i, 8) * 7, 1 + tHash(i, 10) * 4); } var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+function portDecal(k, y0, Q){ Q = Q || { p: [], t: [], n: [], c: [], u: [] }; var door = k % 4 !== 3, ink = k % 7 === 3 ? new THREE.Color(0x24364a) : new THREE.Color(0xf0ece0).lerp(new THREE.Color(PORT_PAINT[k % 7]), 0.10); var r = (k * 5 + 2) % 8, v1 = 1 - r / 8, v0 = 1 - (r + 1) / 8, big = [0.0, 0.62], sm = [0.64, 1.0];
+  function quad(a, b, c, d, u, nx, nz){ [[a, 0, 0], [b, 1, 0], [c, 1, 1], [a, 0, 0], [c, 1, 1], [d, 0, 1]].forEach(function(e){ Q.p.push(e[0][0], e[0][1], e[0][2]); Q.t.push(u[0] + (u[1] - u[0]) * e[1], v0 + (v1 - v0) * e[2]); Q.n.push(nx, 0, nz); Q.c.push(ink.r, ink.g, ink.b); Q.u.push(nx ? e[0][2] : e[0][0], e[0][1] - y0, nz && door ? 0 : 1); }); }
+  var X = 1.171, D = -2.971, a = y0 + 1.15, h = 0.70, l = 3.3; if (k % 5 !== 4){ quad([X, a, l / 2], [X, a, -l / 2], [X, a + h, -l / 2], [X, a + h, l / 2], big, 1, 0); quad([-X, a, -l / 2], [-X, a, l / 2], [-X, a + h, l / 2], [-X, a + h, -l / 2], big, -1, 0); }
+  quad([-0.39, y0 + 1.72, D], [-0.81, y0 + 1.72, D], [-0.81, y0 + 1.88, D], [-0.39, y0 + 1.88, D], sm, 0, -1); quad([X, y0 + 2.08, -1.7], [X, y0 + 2.08, -2.75], [X, y0 + 2.42, -2.75], [X, y0 + 2.42, -1.7], sm, 1, 0); quad([-X, y0 + 2.08, -2.75], [-X, y0 + 2.08, -1.7], [-X, y0 + 2.42, -1.7], [-X, y0 + 2.42, -2.75], sm, -1, 0); return Q; }
+function portDecalBuf(Q){ var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(Q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(Q.t, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(Q.c, 3)); g.setAttribute('cuv', new THREE.Float32BufferAttribute(Q.u, 3)); return g; }
+var tMist = null;
+function portPuff(){ if (tMist) return tMist; var c = document.createElement('canvas'); c.width = c.height = 128; var g = c.getContext('2d'), im = g.createImageData(128, 128); for (var y = 0; y < 128; y++) for (var x = 0; x < 128; x++){ var dx = (x - 63.5) / 60, dy = (y - 63.5) / 60, r = Math.sqrt(dx * dx + dy * dy), k = smooth01(1 - r), i = (y * 128 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = 255; im.data[i + 3] = 235 * k * (0.35 + 0.95 * tNoise(x * 0.05, y * 0.05) * (0.6 + 0.8 * tNoise(x * 0.12 + 9, y * 0.12))); } g.putImageData(im, 0, 0); return (tMist = new THREE.CanvasTexture(c)); }
+var tPK = null;
+function portParts(){
+  if (tPK) return tPK; var cfg = TERRAIN[5], K = { box: terrainMaterial(cfg, 'box'), gear: terrainMaterial(cfg, 'gear'), decal: terrainMaterial(cfg, 'stencil'), lamp: new THREE.MeshBasicMaterial({ vertexColors: true }), geo: {}, dec: {}, pal: [] }; K.decal.transparent = true; K.decal.depthWrite = false; K.decal.polygonOffset = true; K.decal.polygonOffsetFactor = K.decal.polygonOffsetUnits = -2;
+  var W1 = 0x8a6a45, W2 = 0x654a2f, W3 = 0xa48459;
+  for (var i = 0; i < 3; i++){ var l = []; for (var s = 0; s < 6; s++) l.push([slab(0.24, 0.03, 1.40, -0.83 + s * 0.332, 0.115, 0, 0), s % 2 ? W1 : W3]); [-0.62, 0, 0.62].forEach(function(z){ l.push([slab(1.92, 0.10, 0.11, 0, 0.015, z, 0), W2]); });
+    function crate(w, h, d, x, z, ry){ var q = [[slab(w - 0.05, h - 0.02, d - 0.05, 0, 0, 0, 0), W2]], n = 5; for (var k = 0; k < n; k++) [-1, 1].forEach(function(t){ q.push([slab(w, h / n - 0.02, 0.025, 0, k * h / n + 0.01, t * (d / 2 - 0.01), 0), k % 2 ? W1 : W3], [slab(0.025, h / n - 0.02, d, t * (w / 2 - 0.01), k * h / n + 0.01, 0, 0), k % 2 ? W3 : W1]); }); for (k = 0; k < n; k++) q.push([slab(w / n - 0.015, 0.025, d, -w / 2 + (k + 0.5) * w / n, h - 0.02, 0, 0), k % 2 ? W1 : W3]); [-1, 1].forEach(function(t){ [-1, 1].forEach(function(u){ q.push([slab(0.08, h + 0.01, 0.045, t * (w / 2 - 0.04), 0, u * (d / 2 + 0.008), 0), W2]); }); }); q.forEach(function(e){ l.push([moved(e[0], x, 0.145, z, ry), e[1]]); }); }
+    crate(0.84, 0.82, 0.82, -0.47, 0.10, 0.08); if (i === 1){ for (s = 0; s < 6; s++) l.push([slab(0.78 - (s % 2) * 0.06, 0.125, 0.98 - (s % 2) * 0.05, 0.47, 0.15 + s * 0.13, -0.05, 0.03), [0xb8b2a2, 0xa9a290][s % 2]]); } else crate(0.80, 0.74, 0.80, 0.47, -0.16, -0.12);
+    var dc = [0x2f6b8c, 0xa8582a, 0x56646e][i], dr = new THREE.CylinderGeometry(0.29, 0.29, 0.86, 16); dr.translate(0, 0.43, 0); [[0.44, 0.44], [-0.05, -0.50]].slice(0, i === 1 ? 2 : 1).forEach(function(p){ var x = i === 1 ? (p[1] > 0 ? 0.02 : -0.45) : 0.10, z = i === 1 ? (p[1] > 0 ? 0.50 : -0.52) : 0.48; l.push([dr.clone().translate(x, 0.145, z), dc]); [0.02, 0.30, 0.58, 0.85].forEach(function(y){ l.push([moved(new THREE.TorusGeometry(0.292, 0.014, 5, 18), x, 0.145 + y, z, 0, Math.PI / 2), dc]); }); }); K.pal.push(portGear(l)); }
+  return (tPK = K);
+}
+function portGear(list){ var g = carJoin(list), n = g.attributes.position.count; g.setAttribute('cuv', new THREE.Float32BufferAttribute(new Float32Array(n * 3), 3)); return g; }
+function portMeshes(k, levels, across){ // shared geometry per (paint, levels)
+  var K = portParts(), id = (k % 35) + ':' + levels; if (!K.geo[id]){ var P = null, Q = null; for (var i = 0; i < levels; i++){ P = portBox((k + i * 2) % 35, i * 2.6, P); Q = portDecal((k + i * 2) % 35, i * 2.6, Q); } K.geo[id] = portBuf(P); K.dec[id] = portDecalBuf(Q); }
+  var a = new THREE.Mesh(K.geo[id], K.box), b = new THREE.Mesh(K.dec[id], K.decal); if (across){ a.rotation.y = b.rotation.y = Math.PI / 2; } b.userData.flat = true; b.receiveShadow = true; return [a, b];
+}
+function portReg(x, z, hx, hz, top, k){ var c = new THREE.Color(PORT_PAINT[k % 7]); tPort.boxes.push([x, z, hx, hz, c.r, c.g, c.b, top]); }
+function portContainer(x, z, k){ k = Math.floor(tHash(Math.round(x * 7), Math.round(z * 3)) * 35); portReg(x, z, 1.22, 3.03, 2.6, k); return terrainShape(portMeshes(k, 1), x, z, facRec(1.22, 3.03, 'container', true, 2.6)); }
+function portPallets(x, z, k){ var K = portParts(); portReg(x, z, 0.85, 0.6, 0.95, 4); return terrainShape([new THREE.Mesh(K.pal[k % 3], K.gear)], x, z, facRec(1.0, 0.75, 'pallets', true, 1.05)); }
+function portStack(x, z, k){ var q = [1, 9, 12][k % 3]; portReg(x, z, 3.03, 1.22, 5.2, q); return terrainShape(portMeshes(q, 2, true), x, z, facRec(3.03, 1.22, 'stackblock', false, 5.2)); }
+function portPile(w, x, z, across, levels, k){ // scenery stack: never an obstacle
+  portMeshes(k, levels, across).forEach(function(m){ m.position.set(x, 0, z); m.castShadow = !m.userData.flat; m.receiveShadow = true; m.userData.span = [z - 3.2, z + 3.2]; w.group.add(m); }); portReg(x, z, across ? 3.03 : 1.22, across ? 1.22 : 3.03, 2.6 * levels, k); }
+function buildPortSite(w, cfg){
+  var K = portParts(), part = {}, lamps = []; function add(z, g, c, lit){ var k = (lit ? 'l' : 'g') + Math.floor((z + 60) / 40); (part[k] = part[k] || { z: Math.floor((z + 60) / 40) * 40 - 60, lit: lit, l: [] }).l.push([g, c]); }
+  for (var z = -16, i = 0; z < 232; z += 6.9, i++) [-1, 1].forEach(function(s, si){ var a = tHash(i, si + 901), b = tHash(i, si + 902), c = tHash(i, si + 903); if (Math.abs(z - 131.5) < 7 && s < 0) return; if (a > 0.12) portPile(w, s * (12.0 + 0.9 * c), z + 0.4 * b, false, 1 + Math.floor(b * 3.4), Math.floor(a * 97) % 35); if (s > 0 && c > 0.2) portPile(w, 15.2 + b, z + 1.5, false, 2 + Math.floor(a * 3), Math.floor(c * 83) % 35); });
+  portPile(w, -9.8, 131.5, false, 2, 3); // the sniper's perch: roof at 5.2 m, as the rules say
+  [-1, 1].forEach(function(s){ portPile(w, s * 9.9, P.STREET_LEN, false, 2, s > 0 ? 8 : 4); });
+  /* floodlight masts: the same six places */
+  var Y = 0xb08a2a, ST = 0x4a535c;
+  for (i = 0; i < 6; i++){ var fs = i % 2 ? -1 : 1, fz = 16 + i * 33, fx = fs * 9.3, pl = new THREE.CylinderGeometry(0.08, 0.14, 8.2, 8); pl.translate(fx, 4.1, fz); add(fz, pl, ST); add(fz, slab(0.6, 0.5, 0.6, fx, 0, fz, 0.05), 0x7d7f7c); add(fz, slab(1.9, 0.10, 0.10, fx - fs * 0.2, 8.1, fz, 0), ST); [-0.75, 0, 0.75].forEach(function(o){ add(fz, moved(slab(0.50, 0.34, 0.16, 0, 0, 0, 0.02), fx - fs * 0.2 + o, 7.86, fz - 0.10, 0, 0.45), 0x333a41); add(fz, moved(slab(0.42, 0.26, 0.03, 0, 0, 0, 0), fx - fs * 0.2 + o, 7.86, fz - 0.21, 0, 0.45), 0xe6f0ff, true); }); lamps.push([fx - fs * 0.2, 7.9, fz - 0.2, 0xcfe2ff, 5.2]); tPort.lamps.push([fx - fs * 1.2, 7.7, fz - 1.0, new THREE.Color(1.75, 2.0, 2.3)]); tPort.lights.push([fx - fs * 0.2, 7.8, fz - 0.2, 0.62, new THREE.Color(1.2, 1.42, 1.7)]); }
+  /* rail gantries: lattice legs and girder, a trolley with a box in the air */
+  [52, 118, 178].forEach(function(cz, ci){ function bar(a, b, r, c){ add(cz, limbGeo([a[0], a[1], cz + a[2]], [b[0], b[1], cz + b[2]], r, r), c || Y); }
+    [-1, 1].forEach(function(s){ [-2.6, 2.6].forEach(function(dz){ bar([s * 13.5, 0.5, dz], [s * 13.3, 15.4, dz * 0.42], 0.24); add(cz, slab(0.8, 0.7, 1.7, s * 13.5, 0, cz + dz, 0.05), 0x3a4048); }); for (var q = 0; q < 5; q++){ var y0 = 1.4 + q * 2.8, y1 = y0 + 2.8, k0 = 2.6 * (1 - 0.58 * y0 / 15.4), k1 = 2.6 * (1 - 0.58 * y1 / 15.4), t = q % 2 ? 1 : -1; bar([s * 13.45, y0, -k0 * t], [s * 13.35, y1, k1 * t], 0.075); bar([s * 13.4, y1, -k1], [s * 13.4, y1, k1], 0.075); } });
+    [-1.1, 1.1].forEach(function(dz){ bar([-14.6, 15.4, dz], [14.6, 15.4, dz], 0.20); bar([-14.6, 17.0, dz * 0.6], [14.6, 17.0, dz * 0.6], 0.13); for (var q = 0; q < 14; q++){ var x0 = -14 + q * 2, t = q % 2; bar([x0, t ? 15.4 : 17.0, dz * (t ? 1 : 0.6)], [x0 + 2, t ? 17.0 : 15.4, dz * (t ? 0.6 : 1)], 0.065); } });
+    var tx = (ci - 1) * 5.4; add(cz, slab(2.4, 0.9, 2.6, tx, 14.5, cz, 0.05), 0x3a4048); add(cz, slab(1.3, 1.4, 1.3, tx + 1.9, 13.3, cz, 0.06), Y); add(cz, slab(1.1, 0.7, 0.03, tx + 1.9, 13.7, cz - 0.67, 0), 0xffdf9a, true); if (ci !== 1){ [-1, 1].forEach(function(a){ [-0.9, 0.9].forEach(function(b){ bar([tx + a * 1.05, 14.5, b * 0.8], [tx + a * 1.05, 11.65, b * 2.6], 0.025, 0x20262c); }); }); add(cz, slab(2.3, 0.28, 5.9, tx, 11.4, cz, 0.03), 0xb8742a); portMeshes(ci ? 5 : 2, 1).forEach(function(m){ m.position.set(tx, 8.8, cz); m.userData.span = [cz - 3, cz + 3]; w.group.add(m); }); }
+    [-9, 9].forEach(function(lx){ add(cz, slab(0.7, 0.10, 0.4, lx, 15.05, cz, 0), 0xffc987, true); lamps.push([lx, 15.0, cz, 0xffb163, 4.4]); tPort.lamps.push([lx, 14.6, cz, new THREE.Color(1.65, 1.05, 0.50)]); tPort.lights.push([lx, 15, cz, 0.6, new THREE.Color(1.15, 0.72, 0.32)]); }); add(cz, slab(0.2, 0.2, 0.2, 14.4, 17.2, cz, 0), 0xff4030, true); lamps.push([14.4, 17.3, cz, 0xff4a38, 1.6]); });
+  /* quay edge: coping, bollards, tyres, the moored ship */
+  for (z = -30; z < 240; z += 3) add(z, slab(0.9, 0.34, 2.96, PORT_EDGE + 0.35, -0.10, z + 1.5, 0.04), tHash(z, 3) < 0.5 ? 0x6d7376 : 0x60666a);
+  for (z = -20; z < 235; z += 13){ var bl = new THREE.CylinderGeometry(0.22, 0.28, 0.6, 12); bl.translate(PORT_EDGE + 0.8, 0.5, z); add(z, bl, 0x8a6d24); add(z, moved(new THREE.CylinderGeometry(0.34, 0.30, 0.16, 12), PORT_EDGE + 0.8, 0.84, z), 0x8a6d24); if (z > 60) add(z, limbGeo([PORT_EDGE + 0.8, 0.6, z], [PORT_EDGE - 4.2, 5.2, z + 5], 0.05, 0.05), 0x7a705c); }
+  function hull(x0, x1, y0, y1, z0, z1, c){ add((z0 + z1) / 2, slab(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, y0, (z0 + z1) / 2, 0), c); } for (z = 70; z < 226; z += 26){ hull(-34, -22.6, -2.4, 1.0, z, z + 26, 0x5a221c); hull(-34, -22.6, 1.0, 6.2, z, z + 26, 0x1d2833); hull(-34, -22.5, 6.2, 6.5, z, z + 26, 0x8d9498); for (i = 0; i < 9; i++) add(z, limbGeo([-22.7, 6.5, z + i * 2.9], [-22.7, 7.5, z + i * 2.9], 0.03, 0.03), 0x9aa2a8); } for (z = 74, i = 0; z < 205; z += 6.6, i++) [0, 1, 2].forEach(function(c){ var q = { }; portMeshes((i * 11 + c * 7) % 35, 2 + (i + c) % 3).forEach(function(m){ m.position.set(-24.6 - c * 2.7, 6.4, z + 3); m.userData.span = [z, z + 6]; w.group.add(m); }); });
+  for (i = 0; i < 12; i++){ add(80 + i * 12, slab(0.06, 0.35, 0.35, -22.55, 4.6, 80 + i * 12, 0), 0xffd79a, true); if (i % 2) { tPort.lights.push([-22.4, 6.2, 80 + i * 12, 0.4, new THREE.Color(0.9, 0.66, 0.36)]); lamps.push([-22.3, 6.4, 80 + i * 12, 0xffc27a, 2.2]); } }
+  Object.keys(part).forEach(function(k){ var t = part[k], m = new THREE.Mesh(t.lit ? carJoin(t.l) : portGear(t.l), t.lit ? K.lamp : K.gear); m.castShadow = !t.lit; m.receiveShadow = !t.lit; m.name = 'terrain-port'; m.userData.span = [t.z - 14, t.z + 54]; w.group.add(m); });
+  lamps.forEach(function(q){ var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: carParts().glow.map, color: q[3], transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending })); m.scale.set(q[4], q[4], 1); m.position.set(q[0], q[1], q[2]); m.userData.span = [q[2] - 2, q[2] + 2]; w.group.add(m); });
+  var wg = new THREE.PlaneGeometry(60, 300); wg.rotateX(-Math.PI / 2); wg.translate(PORT_EDGE - 29.8, -1.7, 100); var wm = new THREE.Mesh(wg, terrainMaterial(cfg, 'water')); wm.name = 'terrain-water'; w.group.add(wm);
+  /* low sea fog drifting between the rows, and the lighthouse beam */
+  w.mist = []; for (i = 0; i < 18; i++){ var ms = new THREE.Sprite(new THREE.SpriteMaterial({ map: portPuff(), color: 0x9fb6c4, transparent: true, depthWrite: false, opacity: 0.1 })); ms.renderOrder = 3; w.group.add(ms); w.mist.push(ms); }
+  var bc = document.createElement('canvas'); bc.width = 128; bc.height = 32; var bg = bc.getContext('2d'), im = bg.createImageData(128, 32); for (var y = 0; y < 32; y++) for (var x = 0; x < 128; x++){ var u = x / 127, v = Math.abs(y - 15.5) / 15.5, wd = 0.10 + 0.88 * u, q2 = Math.max(0, 1 - v / wd); im.data[(y * 128 + x) * 4] = 255; im.data[(y * 128 + x) * 4 + 1] = 244; im.data[(y * 128 + x) * 4 + 2] = 214; im.data[(y * 128 + x) * 4 + 3] = 150 * q2 * q2 * Math.pow(1 - u, 1.6); } bg.putImageData(im, 0, 0);
+  var bgm = new THREE.PlaneGeometry(70, 9); bgm.translate(35, 0, 0); w.beam = new THREE.Mesh(bgm, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bc), transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); w.beam.frustumCulled = false; w.beam.renderOrder = 2; w.group.add(w.beam); w.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: carParts().glow.map, color: 0xfff0cc, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); w.flash.renderOrder = 2; w.group.add(w.flash);
+}
+function portFrame(w){
+  var pz = S.pz + 4, i, l = tPort.lights.filter(function(q){ return q[2] > S.pz - 12 && q[2] < S.pz + 66; }).map(function(q){ return [Math.abs(q[2] - pz), q]; }).sort(function(a, b){ return a[0] - b[0]; }), end = l.length > CITY_N ? l[CITY_N][0] : 80;
+  for (i = 0; i < CITY_N; i++){ var e = l[i], v = tPort.uL.value[i], c = tPort.uC.value[i]; if (!e){ v.set(0, -50, 0, 1); c.set(0, 0, 0); continue; } var k = Math.max(0, Math.min(1, (end - e[0]) / 8)); v.set(e[1][0], e[1][1], e[1][2], e[1][3]); c.set(e[1][4].r * k, e[1][4].g * k, e[1][4].b * k); }
+  l = tPort.lamps.map(function(q){ return [Math.abs(q[2] - S.pz - 12), q]; }).sort(function(a, b){ return a[0] - b[0]; }); end = l.length > PORT_NP ? l[PORT_NP][0] : 90;
+  for (i = 0; i < PORT_NP; i++){ var h = l[i][1], kk = Math.max(0, Math.min(1, (end - l[i][0]) / 7)); tPort.uP.value[i].set(h[0], h[1], h[2]); tPort.uPC.value[i].set(h[3].r * kk, h[3].g * kk, h[3].b * kk); }
+  l = tPort.boxes.map(function(q){ return [Math.abs(q[1] - S.pz - 9) + Math.abs(q[0] - S.px) * 0.35, q]; }).sort(function(a, b){ return a[0] - b[0]; });
+  for (i = 0; i < PORT_NB; i++){ var b = l[i][1]; tPort.uB.value[i].set(b[0], b[1], b[2], b[3]); tPort.uBC.value[i].set(b[4], b[5], b[6], b[7]); }
+  var t = tTime.value; w.mist.forEach(function(m, n){ var a = tHash(n, 61), s = 7 + 7 * tHash(n, 62), z = S.pz + 6 + ((n * 4.1 - S.pz * 0.999 + 1e4) % 62), x = ((a * 44 + t * (0.35 + 0.4 * a) + n * 7) % 44) - 22; m.position.set(x, 0.9 + 1.5 * tHash(n, 63), z); m.scale.set(s * 1.9, s * 0.62, 1); m.material.opacity = 0.21 * (0.5 + 0.5 * W.intensity) * Math.min(1, (22 - Math.abs(x)) / 6) * Math.min(1, (z - S.pz - 5) / 9); });
+  var a2 = t * 0.62, bx = S.px * 0.3 + 15.5, by = 14.2, bz = S.pz + 82, dc = Math.cos(a2); w.beam.position.set(bx, by, bz); w.beam.rotation.set(0, a2, 0); w.beam.material.opacity = 0.75 * (1 - 0.5 * W.intensity); w.flash.position.set(bx, by, bz - 0.5); var fl = Math.pow(Math.max(0, Math.sin(a2)), 26); w.flash.scale.setScalar(3 + 22 * fl); w.flash.material.opacity = 0.55 + 0.4 * fl;
+}
+function portStrip(){ // far view: ship-to-shore cranes, a lighthouse on the mole, the lit town across the bay
+  var W0 = 2048, H0 = 512, c = document.createElement('canvas'); c.width = W0; c.height = H0; var g = c.getContext('2d'), X = function(a){ return W0 / 2 - a * W0 / 120; }, Y = function(e){ return H0 - e * H0 / 20; };
+  g.fillStyle = 'rgb(33,49,63)'; g.beginPath(); g.moveTo(X(60), Y(0)); for (var a = 60; a >= -60; a--) g.lineTo(X(a), Y(2.0 + 1.6 * tNoise(a * 0.07 + 8, 3) + 0.5 * tNoise(a * 0.4, 5))); g.lineTo(X(-60), Y(0)); g.fill();
+  for (var i = 0; i < 260; i++){ var la = -60 + tHash(i, 41) * 120, le = 0.7 + Math.pow(tHash(i, 42), 2) * 2.3; g.fillStyle = ['rgba(255,204,132,0.85)', 'rgba(255,232,196,0.8)', 'rgba(160,205,255,0.75)'][Math.floor(tHash(i, 43) * 3)]; g.fillRect(X(la), Y(le), 2, 2.4); }
+  function crane(a0, s, up, col){ g.strokeStyle = g.fillStyle = col; function ln(x0, y0, x1, y1, w){ g.lineWidth = w; g.beginPath(); g.moveTo(X(a0 + x0 * s), Y(y0 * s)); g.lineTo(X(a0 + x1 * s), Y(y1 * s)); g.stroke(); } ln(-1.7, 0, -1.5, 8.2, 9 * s); ln(1.7, 0, 1.5, 8.2, 9 * s); ln(-1.6, 3.2, 1.6, 3.2, 5 * s); ln(-1.6, 3.2, 1.55, 8.0, 3 * s); ln(1.6, 3.2, -1.55, 8.0, 3 * s); ln(-5.4, 8.2, 1.8, 8.2, 9 * s); ln(1.2, 8.2, 0.6, 12.2, 6 * s); ln(-0.4, 8.2, 0.6, 12.2, 5 * s); ln(0.6, 12.0, -5.0, 8.4, 2.5 * s); g.fillRect(X(a0 - 1.2 * s), Y(9.3 * s), 2.0 * s * W0 / 120, 1.0 * s * H0 / 20); if (up){ ln(1.8, 8.2, 5.2, 15.0, 8 * s); ln(0.6, 12.0, 4.2, 13.4, 2.5 * s); } else { ln(1.8, 8.2, 9.4, 8.2, 8 * s); ln(0.6, 12.0, 5.2, 8.4, 2.5 * s); ln(0.6, 12.0, 8.8, 8.4, 2.5 * s); ln(6.0, 8.0, 6.0, 5.6, 1.6); g.fillRect(X(a0 + 6.9 * s), Y(5.6 * s), 1.8 * s * W0 / 120, 0.8 * s * H0 / 20); }
+    [[0.6, 12.3], up ? [5.2, 15.1] : [9.4, 8.5]].forEach(function(p){ var px = X(a0 + p[0] * s), py = Y(p[1] * s), q = g.createRadialGradient(px, py, 0, px, py, 15); q.addColorStop(0, 'rgba(255,86,66,1)'); q.addColorStop(0.25, 'rgba(255,86,66,0.5)'); q.addColorStop(1, 'rgba(255,86,66,0)'); g.fillStyle = q; g.fillRect(px - 15, py - 15, 30, 30); }); [[-3.5, 8.0], [-1, 8.0], [1.4, 8.0]].forEach(function(p){ var px = X(a0 + p[0] * s), py = Y(p[1] * s), q = g.createRadialGradient(px, py, 0, px, py, 20); q.addColorStop(0, 'rgba(255,226,170,0.95)'); q.addColorStop(0.2, 'rgba(255,206,140,0.4)'); q.addColorStop(1, 'rgba(255,196,120,0)'); g.fillStyle = q; g.fillRect(px - 20, py - 20, 40, 40); }); }
+  crane(-26, 0.86, false, 'rgb(40,58,73)'); crane(-13.5, 0.95, true, 'rgb(44,62,77)'); crane(-2.0, 1.0, true, 'rgb(48,66,81)'); crane(29, 0.8, true, 'rgb(40,58,73)');
+  var im = g.getImageData(0, 0, W0, H0), d = im.data; for (var yy = 0; yy < H0; yy++){ var kk = 0.25 + 0.70 * smooth01(((H0 - yy) * 20 / H0) / 4.6); for (var xx = 0; xx < W0; xx++) d[(yy * W0 + xx) * 4 + 3] *= kk; } g.putImageData(im, 0, 0);
   var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
 }
 /* ===== v1.11: STAGE 2 ジャングル build =====
@@ -3590,66 +3737,7 @@ function portGroundTexture(){
   var w = stageWorlds[5];
   buildGroup = w.group; pathIdx = 5;
   obstacles = w.obstacles; covers = w.covers; enemies = w.enemies;
-  /* ground: one wide night-concrete plane + faded guide lines just
-     outside the play clamp */
-  var ground = new THREE.Mesh(new THREE.PlaneGeometry(64, P.STREET_LEN + 100), new THREE.MeshLambertMaterial({map: portGroundTexture()}));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, P.STREET_LEN / 2 - 20); worldAdd(ground);
-  [-1, 1].forEach(function(sd7){
-    var line = new THREE.Mesh(new THREE.PlaneGeometry(0.22, P.STREET_LEN + 60),
-      new THREE.MeshBasicMaterial({color: 0x8a7433, transparent: true, opacity: 0.45}));
-    line.rotation.x = -Math.PI / 2; line.position.set(sd7 * 8.72, 0.012, P.STREET_LEN / 2 - 20); worldAdd(line);
-  });
-  /* scenery container rows beyond both lanes (inner faces stay
-     clear of the 8.55 play clamp) */
-  for (var sz = -14; sz < P.STREET_LEN + 24; sz += 8.7){
-    for (var sd8 = -1; sd8 <= 1; sd8 += 2){
-      var roll = Math.abs(Math.sin(sz * 12.9898 + sd8 * 78.233) * 43758.5453) % 1;
-      if (roll < 0.18) continue;
-      var rotY = ((roll * 7) % 1 < 0.3) ? Math.PI / 2 : 0;
-      var sx = sd8 * (12.4 + ((roll * 5) % 1) * 3 + (rotY ? 1.8 : 0));
-      makeSceneryStack(sx, sz + ((roll * 3) % 1) * 2, rotY, 1 + Math.floor(roll * 3.2), Math.floor(roll * 97));
-    }
-  }
-  /* gantry crane silhouettes spanning the route */
-  [52, 118, 178].forEach(function(cz6, ci6){
-    var g = new THREE.Group();
-    [-1, 1].forEach(function(sd9){
-      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.9, 15, 0.9), portCraneMat);
-      leg.position.set(sd9 * 13.5, 7.5, 0); g.add(leg);
-      var brace = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6.5, 0.35), portCraneMat);
-      brace.position.set(sd9 * 12.6, 12.4, 0); brace.rotation.z = sd9 * 0.42; g.add(brace);
-    });
-    var beam = new THREE.Mesh(new THREE.BoxGeometry(28.8, 1.3, 1.6), portCraneMat);
-    beam.position.y = 15.2; g.add(beam);
-    var trolley = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.1, 1.9), portCraneMat);
-    trolley.position.set((ci6 - 1) * 5, 14.4, 0); g.add(trolley);
-    var cable = new THREE.Mesh(new THREE.BoxGeometry(0.07, 5.5, 0.07), portCraneMat);
-    cable.position.set((ci6 - 1) * 5, 11.2, 0); g.add(cable);
-    g.position.set(0, 0, cz6); worldAdd(g);
-  });
-  /* floodlight poles: a lamp head + an additive glow sprite that
-     the sea fog diffuses (sprites share the scene fog) */
-  for (var fi = 0; fi < 6; fi++){
-    var fsd = (fi % 2 === 0) ? 1 : -1, fz = 16 + fi * 33, fx = fsd * 9.3;
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 7.5, 7), portDarkMat);
-    pole.position.set(fx, 3.75, fz); worldAdd(pole);
-    var head = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.22, 0.42), new THREE.MeshBasicMaterial({color: 0xd8e8ff}));
-    head.position.set(fx - fsd * 0.35, 7.5, fz); worldAdd(head);
-    var glowMat = new THREE.SpriteMaterial({map: glowSpriteTexture(), color: 0xaac8ee, transparent: true, opacity: 0.30, depthWrite: false, blending: THREE.AdditiveBlending});
-    var glowSpr = new THREE.Sprite(glowMat);
-    glowSpr.scale.set(4.6, 4.6, 1); glowSpr.position.set(fx - fsd * 0.35, 7.35, fz); worldAdd(glowSpr);
-  }
-  /* a container ship silhouette moored past the goal */
-  var ship = new THREE.Group();
-  var hull = new THREE.Mesh(new THREE.BoxGeometry(9, 6.5, 110), new THREE.MeshLambertMaterial({color: 0x0b0f14}));
-  hull.position.y = 1.8; ship.add(hull);
-  for (var shi = 0; shi < 7; shi++){
-    var sbox = portContainerMesh(shi * 2 + 1, false);
-    sbox.position.set((shi % 2 ? -1.6 : 1.4), 5.05, -42 + shi * 13); ship.add(sbox);
-  }
-  var mast = new THREE.Mesh(new THREE.BoxGeometry(0.4, 12, 0.4), portCraneMat);
-  mast.position.set(0, 9, 38); ship.add(mast);
-  ship.position.set(-26, 0, 150); worldAdd(ship);
+  /* v1.34: quay, stacks, gantries, masts, ship and sky come from TERRAIN[5] */
   /* cover chains: the TIGHT 8.5 m rhythm on the standard lane
      lines. The 4-slot rhythm [container, pallets, container,
      container] is phase-shifted per chain (left 0 / right 2 /
@@ -3657,8 +3745,8 @@ function portGroundTexture(){
      stagger, and every edge enemy gap is north-bounded by one. */
   var portPattern = ['container', 'pallets', 'container', 'container'];
   function portCover(kind, x, z, k){
-    if (kind === 'container') makeContainerCover(x, z, k);
-    else makePallets(x, z, k);
+    if (kind === 'container') portContainer(x, z, k);
+    else portPallets(x, z, k);
   }
   function placePortChain(x, z0, phase){
     for (var k = 0, cz = z0; cz <= P.STREET_LEN + 2; k++, cz = z0 + 8.5 * k) portCover(portPattern[(k + phase) % 4], x, cz, k);
@@ -3674,21 +3762,10 @@ function portGroundTexture(){
      (plain obstacles, NOT covers), in centre cover gaps and
      >= 10 m (euclidean) from every enemy, both edge lanes fully
      passable at the same z */
-  makeStackBlocker(0, 61.25, 0); makeStackBlocker(0, 112.25, 1); makeStackBlocker(0, 154.75, 2);
-  /* the sniper's perch: a scenery stack just outside the right
-     cover row, its roof (5.2 m) over the right gap at z = 131.5 */
-  makeSceneryStack(-9.8, 131.5, 0, 2, 3);
-  /* goal gate: 2-high container stacks as posts + the gold bar */
-  [-1, 1].forEach(function(sd10){
-    var post = portContainerMesh(sd10 > 0 ? 1 : 4, false);
-    post.position.set(sd10 * 8.8, 0, P.STREET_LEN); worldAdd(post);
-    var post2 = portContainerMesh(sd10 > 0 ? 3 : 0, false);
-    post2.position.set(sd10 * 8.8, 2.6, P.STREET_LEN); worldAdd(post2);
-  });
+  portStack(0, 61.25, 0); portStack(0, 112.25, 1); portStack(0, 154.75, 2);
+  /* the sniper's perch and the goal's stacks: buildPortSite */
   var gbar6 = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.3, 0.3), new THREE.MeshBasicMaterial({color: 0xffd257}));
   gbar6.position.set(0, 5.5, P.STREET_LEN); worldAdd(gbar6);
-  var glow6 = new THREE.Mesh(new THREE.PlaneGeometry(44, 24), new THREE.MeshBasicMaterial({color: 0xcfe0ff, transparent: true, opacity: 0.30, fog: false}));
-  glow6.position.set(0, 9, P.STREET_LEN + 42); worldAdd(glow6);
   /* enemies: 11, CLOSE-RANGE weighted (runner x3, agent x5,
      launcher x1, heavy x1, sniper x1 — the brief's roster), spread
      L 3 / C 4 / R 4. Every ground enemy stands at a same-lane cover
