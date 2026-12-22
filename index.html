@@ -62,6 +62,8 @@
   /* v1.7: gear button, drone button, settings + equipment screens */
   #gearbtn{position:absolute;top:calc(50px + env(safe-area-inset-top));right:10px;z-index:15;font-size:21px;line-height:1;color:#ffe9c9;background:rgba(10,14,22,.55);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 10px;cursor:pointer;pointer-events:auto}
   #gearbtn:active{background:rgba(255,210,87,.18);border-color:#ffd257}
+  #state,#weather,#sechud,#kills{color:#eef3fb;text-shadow:0 0 2px #000,0 0 5px rgba(0,0,0,.9),0 1px 3px #000} /* v1.32: readable on the bright stages too */
+  #weather{color:#ffd98a} #sechud{color:#8dffc0} #kills{color:#ffd257}
   #dronebtn{position:absolute;right:10px;bottom:calc(18px + env(safe-area-inset-bottom));font-size:12.5px;letter-spacing:1px;color:#ffe9c9;background:rgba(10,14,22,.62);border:1px solid rgba(255,210,87,.55);border-radius:999px;padding:13px 18px;pointer-events:auto;cursor:pointer;text-shadow:0 1px 3px #000}
   #dronebtn:active{background:rgba(255,210,87,.22)}
   #dronebtn.down{opacity:.45;color:#9fb2cc;border-color:rgba(255,255,255,.20)}
@@ -134,7 +136,7 @@
       <button id="startbtn" class="widebtn" type="button">はじめる</button>
       <button id="continuebtn" class="widebtn" type="button">つづける</button>
     </div>
-    <div class="version">REDLINE AGENT prototype v1.31</div>
+    <div class="version">REDLINE AGENT prototype v1.32</div>
   </div>
   <div id="confirm" class="overlay hidden">
     <div class="otitle" id="confirmtitle">確認 1 / 3</div>
@@ -325,9 +327,9 @@ newStageWorld({ bg: 0x161d31, fogNear: 32, fogFar: 105,          // stage 1: nig
 newStageWorld({ bg: 0x86a088, fogNear: 22, fogFar: 82,           // stage 2: rain forest (v1.28: pale mist for depth, sun through the leaves)
                 hemiSky: 0xc4d6cc, hemiGround: 0x39452c, hemiInt: 0.78,
                 sunCol: 0xffedbe, sunInt: 1.0, sunPos: [17, 30, 13] });
-newStageWorld({ bg: 0xa08b6d, fogNear: 24, fogFar: 82,           // stage 3: dusty war-torn town, hazy daylight
-                hemiSky: 0xf0e2c8, hemiGround: 0x77694f, hemiInt: 1.05,
-                sunCol: 0xffdfae, sunInt: 1.0, sunPos: [10, 32, -8] });
+newStageWorld({ bg: 0xa8916f, fogNear: 24, fogFar: 84,           // stage 3: dusty war-torn town, hazy daylight (v1.32: lower side sun; the old light burned the masonry out)
+                hemiSky: 0xcfcbc6, hemiGround: 0x6f5d45, hemiInt: 0.74,
+                sunCol: 0xffddb0, sunInt: 0.98, sunPos: [19, 27, 12] });
 newStageWorld({ bg: 0xcfae82, fogNear: 26, fogFar: 90,           // stage 4: late-afternoon desert (v1.27: low side sun, cool sky fill — the old values burned the sand out to flat yellow)
                 hemiSky: 0xb9c2d6, hemiGround: 0x9a7048, hemiInt: 0.80,
                 sunCol: 0xffdcaa, sunInt: 1.02, sunPos: [24, 24, 15] });
@@ -1525,6 +1527,9 @@ var TERRAIN = {
        sandA: 0x5d442b, sandB: 0x7d6040, pan: 0x5d442b, rockTint: 0x8d948a,
        mesaH: 4.6, duneH: 0, skyTop: 0xb9cdbf, skyMid: 0x9db5a0, haze: 0x7f9a80, glow: 0.5,
        shadow: { back: 16, ahead: 50, half: 30, step: 8 } },
+  2: { style: 'ruins', bend: true, half: 34, inner: 9.2, outerFrom: 9.2, img: ['field_clay', 'field_soil', 'field_cliff'],
+       sandA: 0x8f7a5a, sandB: 0xab9470, pan: 0x8f7a5a, rockTint: 0x8d948a, skyTop: 0x8f9298, skyMid: 0xb9a285, haze: 0xa8916f, glow: 0.7,
+       shadow: { back: 16, ahead: 54, half: 30, step: 8 } },
   9: { style: 'jungle', key: 'comms', pad: [80, 141], half: 40, inner: 9.0, outerFrom: 10.2, img: ['field_soil', 'field_grass', 'field_cliff'],
        sandA: 0x5d442b, sandB: 0x7d6040, pan: 0x5d442b, rockTint: 0x8d948a,
        mesaH: 4.6, duneH: 0, skyTop: 0xb6c6bf, skyMid: 0x9aafa3, haze: 0x7f9a80, glow: 0.5,
@@ -1571,8 +1576,8 @@ var tShadowChunk = (function(){
    fills the screen), 'wall' (sand + layered rock by slope), 'rock'
    (free-standing rock, sand at its foot and on its ledges), 'rust' --- */
 function terrainMaterial(cfg, kind, opt){
-  var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, side: kind === 'rust' ? THREE.DoubleSide : THREE.FrontSide });
-  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle;
+  var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, vertexColors: kind === 'ruinwall', side: kind === 'rust' || kind === 'ruinwall' ? THREE.DoubleSide : THREE.FrontSide });
+  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins;
   m.onBeforeCompile = function(sh){
     var U = sh.uniforms; U.uTime = tTime;
     U.tN = { value: tNoiseTex }; if (city){ U.tB = { value: tCity.tex }; U.uL = tCity.uL; U.uC = tCity.uC; } else U.tClay = { value: tImage(cfg.img[0]) };
@@ -1589,7 +1594,7 @@ function terrainMaterial(cfg, kind, opt){
       'vec3 gn = normalize(vWn); vec3 vd = vWp - cameraPosition; float dist = length(vd);',
       'vec4 n1 = texture2D(tN, vWp.xz * 0.0011), n2 = texture2D(tN, vWp.xz * 0.013 + 0.37);',
       'float grain = texture2D(tN, vWp.xz * 0.11).b, n3 = texture2D(tN, vWp.xz * 0.034).r;'];
-    if (city) f.unshift('vec3 em = vec3(0.0);'); if (city) f = f.concat(cityShade(kind)); else if (jungle) f = f.concat(kind === 'paint' || kind === 'cloth' || kind === 'conc' ? facilityShade(kind) : jungleShade(kind, cfg)).map(function(t){ return t.replace(/PADZ/g, cfg.pad ? 'vec2(' + cfg.pad.map(function(v){ return v.toFixed(1); }).join(',') + ')' : '').replace('BARKUV', opt && opt.lying ? 'vec2(vWp.y + vWp.z, vWp.x)' : 'vec2(vWp.x + vWp.z, vWp.y)'); });
+    if (city) f.unshift('vec3 em = vec3(0.0);'); if (city) f = f.concat(cityShade(kind)); else if (ruins) f = f.concat(ruinsShade(kind)); else if (jungle) f = f.concat(kind === 'paint' || kind === 'cloth' || kind === 'conc' ? facilityShade(kind) : jungleShade(kind, cfg)).map(function(t){ return t.replace(/PADZ/g, cfg.pad ? 'vec2(' + cfg.pad.map(function(v){ return v.toFixed(1); }).join(',') + ')' : '').replace('BARKUV', opt && opt.lying ? 'vec2(vWp.y + vWp.z, vWp.x)' : 'vec2(vWp.x + vWp.z, vWp.y)'); });
     else {
     f.push(
       kind !== 'floor' ? '' : 'vec3 cl = texture2D(tClay, vWp.xz * 0.23 + n2.rg * 0.05).rgb; float clL = dot(cl, vec3(0.4)) * 1.15;',
@@ -1625,7 +1630,7 @@ function terrainMaterial(cfg, kind, opt){
     f.push('diffuseColor.rgb = col;');
     sh.fragmentShader = 'uniform sampler2D tN, tClay; uniform vec3 cA, cB, cPan; uniform float uTime;\n' + (ground ? 'varying float vAo;\n' : '') +
       (rocky ? 'uniform sampler2D tStrata, tRed; uniform vec3 cRock;\n' : '') + (opt && opt.body !== undefined ? 'uniform vec3 cBody;\n' : '') +
-      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : '') +
+      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : '') +
       sh.fragmentShader.replace('#include <emissivemap_fragment>', city ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
         .replace('#include <lights_phong_pars_fragment>', THREE.ShaderChunk.lights_phong_pars_fragment.replace(/reflectedLight\.directSpecular \+=[^;]*;/, '')) // nothing here shines
         .replace('#include <shadowmap_pars_fragment>', tShadowChunk)
@@ -1640,6 +1645,7 @@ function terrainMaterial(cfg, kind, opt){
 /* --- the ground surface --- */
 function outerRelief(cfg, x, z){ // height added to groundY beyond the lanes
   if (cfg.style === 'jungle') return jungleRelief(cfg, x, z);
+  if (cfg.style === 'ruins') return ruinsRelief(cfg, x, z);
   var ax = Math.abs(x);
   if (ax <= cfg.outerFrom) return 0;
   var sd = x < 0 ? 57 : 0;
@@ -1658,12 +1664,12 @@ function outerRelief(cfg, x, z){ // height added to groundY beyond the lanes
   return h * (1 - 0.5 * Math.min(1, top * 2)) + k * cfg.mesaH * top * (0.86 + 0.28 * tNoise(x * 0.05, z * 0.05 + 7)) + k * tStep(0.40, 0.56, m) * 1.5;
 }
 function footprintGap(o, x, z){ var l = toLocal(o, x, z); return Math.hypot(Math.max(0, Math.abs(l[0]) - o.hx), Math.max(0, Math.abs(l[1]) - o.hz)); }
-function terrainHeight(w, cfg, x, z, near){
+function terrainHeight(w, cfg, x, z, near){ // x is measured from the street's centreline (= world x on straight stages)
   var y = w.heightAt ? w.heightAt(z) : 0;
   var ax = Math.abs(x);
   if (ax > cfg.outerFrom) return y + outerRelief(cfg, x, z);
   y -= 0.05 * tNoise(x * 0.8 + 11, z * 0.8);
-  for (var i = 0; i < near.length; i++){ var d = footprintGap(near[i], x, z); if (d < 0.12) y += 0.16 * (1 - d / 0.12); }
+  for (var i = 0; i < near.length; i++){ var d = footprintGap(near[i], cfg.bend ? x + w.centreAt(z) : x, z); if (d < 0.12) y += 0.16 * (1 - d / 0.12); }
   return y;
 }
 function buildTerrainGround(w, cfg){
@@ -1674,11 +1680,11 @@ function buildTerrainGround(w, cfg){
   var nx = xs.length, nz = Math.round((z1 - z0) / dz) + 1, H = new Float32Array(nx * nz), A = new Float32Array(nx * nz);
   for (var j = 0; j < nz; j++){
     var z = z0 + j * dz;
-    var near = w.obstacles.filter(function(o){ return Math.abs(o.cz - z) < 4.5; });
+    var near = w.obstacles.filter(function(o){ return Math.abs(o.cz - z) < 4.5; }), mid = cfg.bend ? w.centreAt(z) : 0;
     for (var i = 0; i < nx; i++){
       H[j * nx + i] = terrainHeight(w, cfg, xs[i], z, near);
       var a = 1; // contact shade around every cover
-      if (Math.abs(xs[i]) < 11) near.forEach(function(o){ var d = footprintGap(o, xs[i], z); if (d < 1.6) a *= 1 - 0.42 * Math.exp(-d / 0.38); });
+      if (Math.abs(xs[i]) < 11) near.forEach(function(o){ var d = footprintGap(o, xs[i] + mid, z); if (d < 1.6) a *= 1 - 0.42 * Math.exp(-d / 0.38); });
       A[j * nx + i] = a;
     }
   }
@@ -1692,6 +1698,7 @@ function buildTerrainGround(w, cfg){
   for (var j3 = 0; j3 < nz; j3++) for (var i3 = 0; i3 < nx; i3++){
     var i0 = Math.max(0, i3 - 1), i1 = Math.min(nx - 1, i3 + 1), k0 = Math.max(0, j3 - 1), k1 = Math.min(nz - 1, j3 + 1);
     var gx = (H[j3 * nx + i1] - H[j3 * nx + i0]) / (xs[i1] - xs[i0]), gz = (H[k1 * nx + i3] - H[k0 * nx + i3]) / ((k1 - k0) * dz), il = 1 / Math.hypot(gx, 1, gz), p3 = (j3 * nx + i3) * 3;
+    if (cfg.bend){ gz -= gx * (w.centreAt(z0 + j3 * dz + 0.3) - w.centreAt(z0 + j3 * dz - 0.3)) / 0.6; il = 1 / Math.hypot(gx, 1, gz); }
     N[p3] = -gx * il; N[p3 + 1] = il; N[p3 + 2] = -gz * il;
   }
   /* cut into tiles so only what the camera sees is drawn; the strip the
@@ -1704,7 +1711,7 @@ function buildTerrainGround(w, cfg){
     var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), ao = new Float32Array(n), idx = [], c = 0;
     for (var jj = ra; jj <= rb; jj++) for (var ii = pt[0]; ii <= pt[1]; ii++, c++){
       var s = jj * nx + ii;
-      pos[c * 3] = xs[ii]; pos[c * 3 + 1] = H[s]; pos[c * 3 + 2] = z0 + jj * dz;
+      pos[c * 3] = xs[ii] + (cfg.bend ? w.centreAt(z0 + jj * dz) : 0); pos[c * 3 + 1] = H[s]; pos[c * 3 + 2] = z0 + jj * dz;
       nor[c * 3] = N[s * 3]; nor[c * 3 + 1] = N[s * 3 + 1]; nor[c * 3 + 2] = N[s * 3 + 2]; ao[c] = A[s];
       if (jj < rb && ii < pt[1]) idx.push(c, c + cw, c + 1, c + 1, c + cw, c + cw + 1);
     }
@@ -1714,7 +1721,7 @@ function buildTerrainGround(w, cfg){
     var me = new THREE.Mesh(g, mats[pt[2]]); me.receiveShadow = true; me.castShadow = pt[2] === 'wall'; me.name = 'terrain-' + pt[2]; me.userData.span = [z0 + ra * dz, z0 + rb * dz];
     w.group.add(me);
   });
-  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else buildTerrainLitter(w, cfg);
+  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else buildTerrainLitter(w, cfg);
 }
 /* --- layered rock: a rounded block cut into beds, one welded surface --- */
 function mergeGeos(list){
@@ -1856,7 +1863,7 @@ function skyStrip(cfg){ // 120 degrees wide, 20 high; bottom edge = 0 degrees
 }
 function buildTerrainSky(w, cfg){
   var mat = new THREE.ShaderMaterial({ depthWrite: false, side: THREE.BackSide,
-    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
+    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
                 uDust: { value: 0 }, uSun: { value: new THREE.Vector3().fromArray(w.env.sunPos).normalize() } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
     fragmentShader: [
@@ -1924,14 +1931,15 @@ function terrainFrame(){
   if (w.sky) w.sky.material.uniforms.uDust.value = W.intensity;
   var reach = scene.fog.far - 8; // nothing past the fog's end is drawn: it could only cut holes in the far view
   w.group.children.forEach(function(m){ var sp = m.userData.span; if (sp) m.visible = sp[1] > S.pz - 16 && sp[0] < S.pz + Math.min(reach, m.userData.far || (m.isInstancedMesh ? 55 : 86)); }); // past the fog's end nothing is drawn
-  if (cfg.style === 'city') cityFrame(w);
+  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w);
   if (!cfg.shadow) return;
   var s = cfg.shadow, at = Math.round(S.pz / s.step) * s.step;
   if (w.shadowAt === at) return;
   w.shadowAt = at;
   var zc = at + (s.ahead - s.back) / 2, d = new THREE.Vector3().fromArray(w.env.sunPos).normalize().multiplyScalar(62);
-  sun.target.position.set(0, 0, zc); sun.target.updateMatrixWorld();
-  sun.position.set(d.x, d.y, zc + d.z);
+  var xc = cfg.bend ? w.centreAt(zc) : 0;
+  sun.target.position.set(xc, 0, zc); sun.target.updateMatrixWorld();
+  sun.position.set(xc + d.x, d.y, zc + d.z);
   renderer.shadowMap.needsUpdate = true;
 }
 /* ===== v1.28: JUNGLE parts for the sculpted terrain (stage 2) ===== */
@@ -2439,6 +2447,148 @@ function cityStrip(){
   var im = g.getImageData(0, 0, W0, H0), d = im.data; for (var yy = 0; yy < H0; yy++){ var k = 0.30 + 0.70 * smooth01(((H0 - yy) * 20 / H0) / 4.5); for (var xx = 0; xx < W0; xx++) d[(yy * W0 + xx) * 4 + 3] *= k; } g.putImageData(im, 0, 0);
   var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
 }
+/* ===== v1.32: WAR-TORN TOWN (stage 3) for the sculpted terrain =====
+   This stage's street bends, so everything here is laid out in path
+   coordinates: rel = x - pathX(z). RUIN_GLSL repeats ruinsCentreAt()
+   for the shader; if one changes, change the other. */
+var RUIN_GLSL = 'float sm1(float t){ t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); } float midX(float z){ return z < 104.0 ? -6.5 * sm1((z - 34.0) / 26.0) : -6.5 + 11.0 * sm1((z - 104.0) / 26.0); } float h1(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }';
+function ruinsRelief(cfg, rel, z){ // rubble banked up against the houses
+  var ax = Math.abs(rel); if (ax <= cfg.outerFrom) return 0; var sd = rel < 0 ? 57 : 0;
+  var t = tStep(cfg.outerFrom, cfg.outerFrom + 2.6, ax), heap = tStep(0.42, 0.72, tNoise(z * 0.16 + sd, 3.3)) * (1 - 0.6 * tStep(13, 18, ax));
+  return t * (0.10 + 1.55 * heap * (0.55 + 0.6 * tNoise(rel * 0.7 + sd, z * 0.7)) + 0.35 * tNoise(rel * 0.25, z * 0.25 + sd) + 0.16 * tNoise(rel * 2.1, z * 2.1));
+}
+function ruinsShade(kind){
+  if (kind === 'ruinwall' || kind === 'rubble') return [
+    'vec2 suv = abs(gn.y) > 0.6 ? vWp.xz : (abs(gn.x) > abs(gn.z) ? vWp.zy : vWp.xy); float s1 = texture2D(tN, suv * vec2(0.060, 0.0050)).r, s2 = texture2D(tN, suv * 0.0115 + 0.2).g, s3 = texture2D(tN, suv * 0.17).b, s4 = texture2D(tN, suv * 0.052 + 0.6).r; float hgt = 0.0; vec2 rip = vec2(0.0); float nearF = 1.0 - smoothstep(16.0, 40.0, dist);',
+    'vec3 conc = vec3(0.56, 0.53, 0.47) * (0.66 + 0.30 * s3 + 0.30 * s4), col;',
+    kind === 'rubble' ? 'vec3 rd = texture2D(tRed, suv * 0.45).rgb; float rl = dot(rd, vec3(0.4)); col = conc * (0.62 + 2.3 * rl); hgt = rl * 0.10 * nearF; col = mix(col, vec3(0.50, 0.30, 0.21) * (0.7 + 0.5 * s3), smoothstep(0.60, 0.70, s2) * 0.6);'
+    : ['vec3 pl = vec3(0.92, 0.88, 0.80) * (0.84 + 0.09 * s1 + 0.16 * s3); vec2 bk = suv / vec2(0.46, 0.17); bk.x += 0.5 * mod(floor(bk.y), 2.0); vec2 bf = min(fract(bk), 1.0 - fract(bk)) * vec2(0.46, 0.17); float mortar = 1.0 - smoothstep(0.008, 0.020 + dist * 0.0012, min(bf.x, bf.y));',
+       'vec3 br = mix(vec3(0.62, 0.45, 0.34), vec3(0.76, 0.59, 0.45), h1(floor(bk))) * (0.75 + 0.4 * s3); br = mix(br, vec3(0.62, 0.57, 0.48), mortar * (0.3 + 0.7 * nearF) * 0.8);',
+       'float fk = s2 * 0.74 + s4 * 0.18 + s3 * 0.08, bare = smoothstep(0.600, 0.615, fk); col = mix(pl, br, bare); col *= 1.0 - 0.35 * smoothstep(0.575, 0.605, fk) * (1.0 - bare); hgt = (1.0 - bare) * 0.05 * nearF - mortar * bare * 0.012 * nearF;',
+       /* bullet pocks, in bursts */
+       'vec2 pc = floor(suv * 3.3), pf = fract(suv * 3.3) - 0.5; float ph = h1(pc); float bs = smoothstep(0.52, 0.66, texture2D(tN, suv * 0.012 + 0.7).b); float pk = (1.0 - smoothstep(0.05, 0.16, length(pf - (vec2(ph, fract(ph * 17.0)) - 0.5) * 0.6))) * step(1.0 - 0.55 * bs, fract(ph * 31.0)) * nearF; col = mix(col, vec3(0.30, 0.27, 0.23), pk * 0.8);',
+       /* soot licking up out of burnt rooms */
+       'col = mix(col, vec3(0.085, 0.075, 0.065), smoothstep(0.55, 0.95, texture2D(tN, suv * vec2(0.0105, 0.0050) + 0.35).a) * 0.60);',
+       'if (abs(gn.y) > 0.6) { col = conc * 0.95; hgt = 0.0; }'].join('\n'),
+    'float du = max(smoothstep(0.55, 0.95, gn.y) * 0.65, (1.0 - smoothstep(0.0, 1.1, vWp.y + (s4 - 0.5) * 0.8)) * 0.6); col = mix(col, mix(cA, cB, s3), du);'];
+  var road = kind === 'floor';
+  return [
+    'float rel = vWp.x - midX(vWp.z), ax = abs(rel), nearF = 1.0 - smoothstep(16.0, 40.0, dist); vec2 rip = vec2(0.0); float hgt = 0.0; vec3 cl = texture2D(tClay, vWp.xz * 0.19 + n2.rg * 0.05).rgb; float clL = dot(cl, vec3(0.4)) * 1.15;',
+    'vec3 earth = mix(cA, cB, clamp(n2.g * 0.8 + n1.r * 0.5 - 0.15, 0.0, 1.0)) * (0.40 + 1.05 * clL) * (0.90 + 0.20 * grain); vec3 col = earth; hgt = clL * 0.030 * nearF;',
+    /* grit and broken brick underfoot */
+    'vec2 gc = vWp.xz * 5.2, gi = floor(gc); float gh = h1(gi); vec2 gq = fract(gc) - 0.5 + (vec2(gh, fract(gh * 7.0)) - 0.5) * 0.5; float ga = gh * 6.3; gq = vec2(gq.x * cos(ga) + gq.y * sin(ga), (gq.y * cos(ga) - gq.x * sin(ga)) * 1.5); float disc = 1.0 - smoothstep(0.10, 0.20, max(abs(gq.x), abs(gq.y)) / (0.45 + 0.8 * fract(gh * 3.0))); float gr2 = disc * step(0.90, fract(gh * 13.0) + 0.34 * smoothstep(0.50, 0.72, n2.b) + (ax > 8.6 ? 0.16 : 0.0)) * nearF;',
+    'vec3 gcC = mix(vec3(0.50, 0.46, 0.39), vec3(0.40, 0.27, 0.20), step(0.75, fract(gh * 29.0))) * (0.65 + 0.4 * fract(gh * 5.0));',
+    road ? [
+      'float pn = n1.b * 0.52 + n2.r * 0.36 + n3 * 0.12, brk = smoothstep(0.592, 0.604, pn + smoothstep(7.6, 9.2, ax) * 0.16), lip = smoothstep(0.572, 0.592, pn + smoothstep(7.6, 9.2, ax) * 0.16) * (1.0 - brk);',
+      'float ac = texture2D(tClay, vWp.xz * 0.085 + 0.3).g; vec3 as = vec3(0.285, 0.270, 0.243) * (0.72 + 0.34 * grain + 0.26 * n3); as *= 1.0 - 0.62 * (1.0 - smoothstep(0.16, 0.34, ac)) * (0.4 + 0.6 * nearF);',
+      'float worn = smoothstep(0.34, 0.60, n3 * 0.5 + grain * 0.5), aa = 0.012 + dist * 0.0016; float mk = max((1.0 - smoothstep(0.08, 0.08 + aa, ax)) * step(fract(vWp.z / 10.0), 0.5), 1.0 - smoothstep(0.065, 0.065 + aa, abs(ax - 8.0))); as = mix(as, vec3(0.62, 0.60, 0.53), mk * worn * 0.72);',
+      'as = mix(as, earth * 0.92, (0.16 + 0.42 * smoothstep(0.35, 0.75, n1.g * 0.6 + n2.a * 0.4) + 0.38 * smoothstep(5.2, 8.6, ax)) * (0.55 + 0.45 * n3)); as *= 1.0 + 0.35 * lip; col = mix(as, earth * 0.86, brk); hgt = mix(ac * 0.020, clL * 0.030, brk) * nearF + (1.0 - brk) * 0.055 * nearF;',
+      /* shell craters: a bowl by its shading, a thrown rim, scorch rays */
+      'for (int k = 0; k < 2; k++) { float id = floor(vWp.z / 13.0 + float(k) - 0.5), hc = h1(vec2(id, 4.7)); if (hc < 0.16) continue; vec2 c = vec2((fract(hc * 9.7) - 0.5) * 13.0, (id + 0.5 + 0.35 * (fract(hc * 23.0) - 0.5)) * 13.0), d = vec2(rel, vWp.z) - c; float R = 0.85 + 1.05 * fract(hc * 41.0), an = atan(d.y, d.x), r = length(d) / R * (0.88 + 0.24 * texture2D(tN, vec2(an * 0.05, id * 0.13)).r);',
+      ' if (r < 3.4) { vec2 u = d / max(length(d), 0.001); float ray = texture2D(tN, vec2(an * 0.19 + id * 0.3, 0.31)).g, sc = (1.0 - smoothstep(0.9, 2.0 + 1.3 * ray, r)); col = mix(col, vec3(0.090, 0.080, 0.070), sc * (0.35 + 0.45 * ray)); float inn = 1.0 - smoothstep(0.86, 1.0, r), rim = smoothstep(0.86, 1.0, r) * (1.0 - smoothstep(1.0, 1.55, r)); col = mix(col, earth * mix(0.36, 0.72, r * r), inn); col = mix(col, earth * 1.12, rim * 0.75); rip += u * (inn * r * 1.15 - rim * 0.7); hgt *= 1.0 - inn; gr2 = max(gr2, disc * smoothstep(0.1, 0.7, rim) * step(0.35, fract(gh * 13.0)) * nearF); } }'].join('\n')
+    : 'vec3 rd = texture2D(tRed, vWp.xz * 0.23).rgb; float rl = dot(rd, vec3(0.4)); float rb = smoothstep(0.42, 0.62, n2.r * 0.5 + n3 * 0.3 + (1.0 - gn.y) * 0.8); col = mix(col, vec3(0.55, 0.52, 0.46) * (0.50 + 2.6 * rl), rb * 0.75); hgt = mix(hgt, rl * 0.16 * nearF, rb);',
+    'col = mix(col, gcC, gr2 * 0.85); hgt += gr2 * 0.03;'];
+}
+/* --- broken masonry: walls built strip by strip, so windows are holes
+   and the top edge is wherever the shell left it --- */
+function Masonry(){ this.p = []; this.n = []; this.c = []; }
+Masonry.prototype.quad = function(a, b, c, d, col){
+  var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
+  [a, b, c, a, c, d].forEach(function(q){ this.p.push(q[0], q[1], q[2]); this.n.push(nx / l, ny / l, nz / l); this.c.push(col[0], col[1], col[2]); }, this);
+};
+Masonry.prototype.geo = function(){ var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); return g; };
+/* T(u, y, v) -> [x, y, z]; len along u; top(u) = remaining height; th = thickness toward +v */
+Masonry.prototype.wall = function(T, len, top, seed, col, door){
+  var st = 0.5, n = Math.max(2, Math.round(len / st)), w = len / n, th = 0.32, FL = 3.0, M = this, bays = Math.max(1, Math.round(len / 2.7)), solid = [];
+  for (var i = 0; i < n; i++){ var b = (i + 0.5) / n * bays, f = b - Math.floor(b), hole = f > 0.32 && f < 0.70, h = top((i + 0.5) * w), seg = [], y = 0;
+    for (var k = 0; k * FL < h && hole; k++){ var blown = tHash(Math.floor(b) + k * 7, seed) < 0.22, a0 = k * FL + (door && k === 0 ? 0 : blown ? 0.35 : 0.95), a1 = k * FL + (blown ? 2.75 : 2.40); if (a0 >= h) break; if (a0 > y) seg.push([y, a0]); y = a1; }
+    if (y < h) seg.push([y, h]); solid.push(seg); }
+  solid.forEach(function(seg, i){ var u0 = i * w, u1 = u0 + w; seg.forEach(function(s){ var a = s[0], b = s[1];
+      M.quad(T(u0, a, 0), T(u1, a, 0), T(u1, b, 0), T(u0, b, 0), col); M.quad(T(u1, a, th), T(u0, a, th), T(u0, b, th), T(u1, b, th), col);
+      M.quad(T(u0, b, 0), T(u1, b, 0), T(u1, b, th), T(u0, b, th), col); if (a > 0) M.quad(T(u0, a, th), T(u1, a, th), T(u1, a, 0), T(u0, a, 0), col);
+      [[i - 1, u0], [i + 1, u1]].forEach(function(e){ var o = solid[e[0]], ys = [[a, b]]; if (o) o.forEach(function(q){ ys = [].concat.apply([], ys.map(function(r){ var l = []; if (q[1] <= r[0] || q[0] >= r[1]) return [r]; if (q[0] > r[0] + 0.02) l.push([r[0], q[0]]); if (q[1] < r[1] - 0.02) l.push([q[1], r[1]]); return l; })); }); ys.forEach(function(r){ M.quad(T(e[1], r[0], 0), T(e[1], r[0], th), T(e[1], r[1], th), T(e[1], r[1], 0), col); }); });
+  }); });
+};
+var RUIN_TINTS = [[1.0, 0.95, 0.85], [0.84, 0.90, 0.91], [1.0, 0.88, 0.71], [0.96, 0.86, 0.77], [0.90, 0.92, 0.83]];
+/* one shelled house. o: {T(u,y,v), L, D, H, seed, gap: where along u it was hit} */
+function ruinHouse(M, bars, o){
+  var s = o.seed, tint = RUIN_TINTS[Math.floor(tHash(s, 11) * 5)], g = o.gap;
+  function prof(q, wide){ return function(u){ var d = Math.abs(u - q) / wide, hit = 1 - smooth01(1.15 - d) * (0.50 + 0.38 * tHash(s, 12)); var h = o.H * hit; if (hit > 0.97) h -= tNoise(u * 0.5 + s * 3.1, 1.7) < 0.35 ? 0.5 : 0; else h += (tNoise(u * 0.9 + s * 3.1, 1.7) - 0.5) * 1.0; return Math.max(0.6, Math.round(h / 0.17) * 0.17); }; }
+  var front = prof(g, o.L * 0.34), side = prof(o.D * (tHash(s, 13) < 0.5 ? 0.05 : 0.95), o.D * 0.42), back = prof(o.L * tHash(s, 15), o.L * 0.30);
+  M.wall(function(u, y, v){ return o.T(u, y, v); }, o.L, front, s, tint, tHash(s, 14) < 0.5);
+  M.wall(function(u, y, v){ return o.T(v, y, u); }, o.D, side, s + 50, tint);
+  M.wall(function(u, y, v){ return o.T(u, y, o.D - v); }, o.L, back, s + 90, tint);
+  for (var k = 1; k * 3 < o.H + 0.2; k++) for (var i = 0; i < 6; i++) for (var j = 0; j < 4; j++){ // floors, torn back from the hit
+    var u0 = i * o.L / 6, v0 = 0.3 + j * (o.D - 0.6) / 4, u1 = u0 + o.L / 6, v1 = v0 + (o.D - 0.6) / 4, y = k * 3; if (Math.min(front(u0 + 0.5), front(u1 - 0.5)) < y + 0.1 && j < 3 || back((u0 + u1) / 2) < y || tHash(i + j * 9, s + k) < 0.14) continue;
+    var gc = [0.80, 0.78, 0.74]; M.quad(o.T(u0, y, v0), o.T(u1, y, v0), o.T(u1, y, v1), o.T(u0, y, v1), gc); M.quad(o.T(u0, y - 0.24, v1), o.T(u1, y - 0.24, v1), o.T(u1, y - 0.24, v0), o.T(u0, y - 0.24, v0), gc); M.quad(o.T(u0, y - 0.24, v0), o.T(u1, y - 0.24, v0), o.T(u1, y, v0), o.T(u0, y, v0), gc); M.quad(o.T(u0, y - 0.24, v1), o.T(u0, y - 0.24, v0), o.T(u0, y, v0), o.T(u0, y, v1), gc); }
+  for (var r = 0; r < Math.round(o.L * 0.9); r++){ var u = tHash(r, s + 21) * o.L, h = front(u); if (h > o.H * 0.93 || h < 0.8) continue; bars.push(limbGeo(o.T(u, h - 0.2, 0.16), o.T(u + (tHash(r, s + 22) - 0.5) * 0.7, h + 0.35 + tHash(r, s + 23) * 0.7, 0.16 - tHash(r, s + 24) * 0.5), 0.018, 0.014)); }
+}
+/* loose masonry: a heap of slab pieces, inside radius r and height h */
+function rubbleHeap(seed, rx, rz, h, n){
+  var l = []; for (var i = 0; i < n; i++){ var a = i * 2.399 + seed, q = Math.sqrt(i / n), big = 1 - q * 0.55, w = (0.42 + 0.5 * tHash(i, seed)) * big, t = 0.14 + 0.22 * tHash(i, seed + 1), d = (0.34 + 0.42 * tHash(i, seed + 2)) * big;
+    var g = slab(w, t, d, 0, 0, 0, 0.02); g.rotateX((tHash(i, seed + 3) - 0.5) * 1.1); g.rotateZ((tHash(i, seed + 4) - 0.5) * 1.1); g.rotateY(tHash(i, seed + 5) * 6.28); g.translate(Math.cos(a) * q * rx, Math.max(0, (1 - q) * h * 0.92 - 0.10 + 0.12 * tHash(i, seed + 6)), Math.sin(a) * q * rz); l.push(g); }
+  var core = rockLump(seed + 500, rx * 0.80, h * 0.74, rz * 0.80, 0, 0, 0, 2, 1); core.computeVertexNormals(); l.push(core); return l;
+}
+function barsGeo(seed, n, rx, rz, y0, len){ var l = []; for (var i = 0; i < n; i++){ var x = (tHash(i, seed + 31) - 0.5) * 2 * rx, z = (tHash(i, seed + 32) - 0.5) * 2 * rz, a = [x, y0 * (0.6 + 0.4 * tHash(i, seed + 35)), z], m = [x + (tHash(i, seed + 33) - 0.5) * len, a[1] + len * 0.6, z + (tHash(i, seed + 34) - 0.5) * len * 0.7]; l.push(limbGeo(a, m, 0.017, 0.017), limbGeo(m, [m[0] + (tHash(i, seed + 36) - 0.5) * len * 0.9, m[1] + len * 0.12, m[2]], 0.017, 0.014)); } return l; }
+var tRuin = null;
+function ruinParts(){
+  if (tRuin) return tRuin; var cfg = TERRAIN[2], R = { wall: terrainMaterial(cfg, 'ruinwall'), rub: terrainMaterial(cfg, 'rubble'), bar: new THREE.MeshLambertMaterial({ color: 0x4a3527 }), pile: [], pileBar: [] };
+  for (var i = 0; i < 4; i++){ R.pile.push(flatMerge(rubbleHeap(i * 13 + 5, 0.78, 0.74, 1.12, 17))); R.pileBar.push(flatMerge(barsGeo(i * 7 + 3, 4, 0.35, 0.3, 0.75, 0.55))); }
+  return (tRuin = R);
+}
+function ruinsRubble(x, z){ var R = ruinParts(), i = Math.floor(tHash(Math.round(x * 10), Math.round(z * 10)) * 4); return terrainShape([new THREE.Mesh(R.pile[i], R.rub), new THREE.Mesh(R.pileBar[i], R.bar)], x, z, { hx: 0.55, hz: 0.55, kind: 'rubble', cover: true }); }
+function ruinsBend(x, z, hx, hz){ // a house shell standing in the lane, on the rules' exact footprint
+  var R = ruinParts(), M = new Masonry(), bars = [], s = Math.round(z), in1 = x > 0 ? -1 : 1; // T: v runs inward from the face that looks back down the street
+  ruinHouse(M, bars, { L: hx * 2, D: hz * 2, H: 5.9, seed: s, gap: hx + in1 * hx * 0.7, T: function(u, y, v){ return [u - hx, y, v - hz]; } });
+  M.wall(function(u, y, v){ return [hx - v, y, u - hz]; }, hz * 2, function(u){ return 4.6 * (1 - 0.55 * smooth01(u / (hz * 2))) * (0.85 + 0.3 * tNoise(u * 0.7, s)); }, s + 7, RUIN_TINTS[Math.floor(tHash(s, 11) * 5)]);
+  var heap = flatMerge(rubbleHeap(s, hx * 0.8, hz * 0.8, 1.5, 22));
+  return terrainShape([new THREE.Mesh(M.geo(), R.wall), new THREE.Mesh(heap, R.rub), new THREE.Mesh(flatMerge(bars.concat(barsGeo(s, 5, hx * 0.6, hz * 0.6, 1.2, 0.9))), R.bar)], x, z, { hx: hx, hz: hz, kind: 'ruin', cover: false, losBlock: true });
+}
+function ruinsCollapse(x, z){ // pancaked floors across the path
+  var R = ruinParts(), s = Math.round(z * 3), l = [], f = s % 2 ? 1 : -1;
+  function pl(w, t, d, px, py, pz, rx, ry, rz){ var g = slab(w, t, d, 0, -t / 2, 0, 0.035); g.rotateX(rx); g.rotateZ(rz); g.rotateY(ry); g.translate(px, py, pz); l.push(g); }
+  pl(4.9, 0.26, 1.95, 0.15 * f, 0.50, 0.02, 0.05, 0.05, -0.07 * f); pl(4.5, 0.26, 1.85, -0.25 * f, 1.02, 0.0, -0.09, -0.06, 0.13 * f); pl(3.3, 0.24, 1.7, 0.55 * f, 1.58, 0.05, 0.10, 0.10, -0.16 * f); pl(0.42, 2.1, 0.42, -2.35 * f, 1.05, 0.1, 0.05, 0.3, 0.10 * f); pl(0.38, 1.5, 0.38, 2.25 * f, 0.72, -0.25, -0.2, 0.2, -0.28 * f); pl(1.5, 0.22, 1.1, -1.6 * f, 1.78, -0.1, 0.35, 0.4, 0.42 * f);
+  l = l.concat(rubbleHeap(s, 2.45, 0.92, 0.72, 34));
+  var o = terrainShape([new THREE.Mesh(flatMerge(l), R.rub), new THREE.Mesh(flatMerge(barsGeo(s, 12, 2.3, 0.7, 1.35, 0.8)), R.bar)], x, z, { hx: 2.8, hz: 1.1, kind: 'ruin', cover: false, losBlock: true }); o.type = 'collapse'; return o;
+}
+/* the two rows of houses, poles, loose stones and smoke */
+function buildRuinsTown(w, cfg){
+  var R = ruinParts(), tiles = {};
+  function tile(z){ var k = Math.floor((z + 60) / 30); return (tiles[k] = tiles[k] || { z: k * 30 - 60, m: new Masonry(), b: [], r: [] }); }
+  function dirAt(z){ var d = (ruinsCentreAt(z + 0.5) - ruinsCentreAt(z - 0.5)), l = Math.hypot(d, 1); return [d / l, 1 / l]; }
+  [-1, 1].forEach(function(sd, si){ for (var z = -26, i = 0; z < 262; i++){ var a = tHash(i, si + 401), b = tHash(i, si + 402), L = 7.2 + a * 4.2, zm = z + L / 2, d = dirAt(zm), off = sd * (11.0 + 1.6 * tHash(i, si + 403)), cx = ruinsCentreAt(zm) + d[1] * off, cz = zm - d[0] * off, t = tile(zm);
+      if (tHash(i, si + 404) > 0.10){ var floors = 1 + Math.floor(b * 3.6), H = floors * 3 + 0.7, D = 6.5 + 2.5 * tHash(i, si + 405);
+        ruinHouse(t.m, t.b, { L: L, D: D, H: H, seed: i * 2 + si + 600, gap: L * tHash(i, si + 406), T: function(u, y, v){ var p = u - L / 2, q = v * sd; return [cx + d[0] * p + d[1] * q, y - 0.1, cz + d[1] * p - d[0] * q]; } }); }
+      z += L * 0.96 + (tHash(i, si + 407) > 0.75 ? 2.6 : 0.3); }
+    for (var pz = 14 + si * 13; pz < 215; pz += 27){ var px = ruinsCentreAt(pz) + sd * 9.55, ln = (tHash(pz, si) - 0.5) * 0.9, q = tile(pz), top2 = [px + ln, 6.6, pz + ln * 0.5]; q.b.push(limbGeo([px, -0.2, pz], top2, 0.12, 0.085), limbGeo([top2[0] - 0.8, 6.15, top2[2]], [top2[0] + 0.8, 6.25 + ln * 0.2, top2[2]], 0.05, 0.05)); // leaning poles, cut wires
+      for (var e = -1; e <= 1; e += 2){ var pr = [top2[0] + e * 0.75, 6.22, top2[2]], broken = tHash(pz + e, si + 9) < 0.45; for (var g = 1; g <= 7; g++){ var tt = g / 7, nz = pz + 27 * tt * (broken ? 0.32 : 1), nx = ruinsCentreAt(nz) + sd * 9.55 + e * 0.75, ny = broken ? 6.2 - 5.9 * Math.pow(tt, 0.8) : 6.2 - 1.5 * Math.sin(Math.PI * tt), nn = [nx, ny, nz]; tile(pr[2]).b.push(limbGeo(pr, nn, 0.014, 0.014)); pr = nn; } } }
+    for (var hz2 = -10 + si * 5; hz2 < 215; hz2 += 11){ var hx = ruinsCentreAt(hz2) + sd * (10.6 + tHash(hz2, si + 5) * 0.7), hs = Math.round(hz2) + si * 300 + 40, hp = rubbleHeap(hs, 1.5, 1.6, 1.0, 16); hp.concat().forEach(function(gm){ gm.translate(hx, 0.1, hz2); }); var tl = tile(hz2); tl.r = tl.r.concat(hp); }
+  });
+  Object.keys(tiles).forEach(function(k){ var t = tiles[k]; [[t.m.p.length ? t.m.geo() : null, R.wall], [t.b.length ? flatMerge(t.b) : null, R.bar], [t.r.length ? flatMerge(t.r) : null, R.rub]].forEach(function(e){ if (!e[0]) return; var m = new THREE.Mesh(e[0], e[1]); m.castShadow = m.receiveShadow = true; m.userData.span = [t.z - 6, t.z + 40]; m.name = 'terrain-ruin'; w.group.add(m); }); });
+  /* loose stones and bricks */
+  var stone = flatMerge([(function(){ var g = slab(1, 0.6, 0.72, 0, 0, 0, 0.06); g.rotateZ(0.14); return g; })()]), E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), Sc = new THREE.Vector3(), M4 = new THREE.Matrix4();
+  for (var s = 0; s < 5; s++){ var z0 = -20 + s * 48, list = []; for (var n = 0; n < 420; n++){ var h1 = tHash(n, s + 501), h2 = tHash(n, s + 502), h3 = tHash(n, s + 503), z3 = z0 + h1 * 48, out = n % 3 > 0, rel = (n % 2 ? 1 : -1) * (out ? 8.9 + h2 * h2 * 6 : 1.2 + h2 * 7.2); if (!out && tNoise(rel * 0.4 + 8, z3 * 0.3) < 0.5) continue; var x3 = ruinsCentreAt(z3) + rel, near = w.obstacles.filter(function(o){ return Math.abs(o.cz - z3) < 4.6; }); if (near.some(function(o){ return footprintGap(o, x3, z3) < 0.08; })) continue; var sc = out ? 0.12 + 0.55 * h3 * h3 : 0.05 + 0.09 * h3; E.set((h3 - 0.5) * 0.7, h1 * 40, (h2 - 0.5) * 0.7); Q.setFromEuler(E); V.set(x3, terrainHeight(w, cfg, rel, z3, near) - sc * 0.12, z3); Sc.set(sc, sc * (0.6 + 0.5 * h1), sc); list.push(M4.compose(V, Q, Sc).clone()); }
+    var im = new THREE.InstancedMesh(stone, R.rub, list.length); list.forEach(function(m, i){ im.setMatrixAt(i, m); }); im.frustumCulled = false; im.castShadow = im.receiveShadow = true; im.userData.span = [z0, z0 + 48]; im.name = 'terrain-litter'; w.group.add(im); }
+  /* smoke: three slow columns behind the houses */
+  w.smoke = []; [[62, 19], [118, -20], [176, 21]].forEach(function(p, i){ for (var k = 0; k < 9; k++){ var m = new THREE.Sprite(new THREE.SpriteMaterial({ map: weatherPuff(), color: 0x3a332c, transparent: true, depthWrite: false, opacity: 0.5 })); m.userData.smoke = [ruinsCentreAt(p[0]) + p[1], p[0], k / 9, i]; m.renderOrder = 3; w.group.add(m); w.smoke.push(m); } });
+}
+var tPuff = null;
+function weatherPuff(){ if (tPuff) return tPuff; var c = document.createElement('canvas'); c.width = c.height = 128; var g = c.getContext('2d'); for (var i = 0; i < 26; i++){ var a = tHash(i, 71) * 6.28, r = Math.sqrt(tHash(i, 72)) * 34, x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, q = 14 + tHash(i, 73) * 16, gr = g.createRadialGradient(x, y, 0, x, y, q); gr.addColorStop(0, 'rgba(255,255,255,0.26)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); } return (tPuff = new THREE.CanvasTexture(c)); }
+function ruinsFrame(w){ var t = tTime.value; w.smoke.forEach(function(m){ var q = m.userData.smoke, k = (q[2] + t * 0.022) % 1, s = 2.6 + 8.5 * k; m.position.set(q[0] + 7 * k * k + Math.sin(t * 0.3 + q[2] * 9) * 0.4, 1.5 + 19 * k, q[1] + 2 * k); m.scale.set(s, s, 1); m.material.opacity = 0.62 * Math.min(1, k * 7) * (1 - k); m.material.rotation = q[2] * 6 + t * 0.03; m.visible = q[1] > S.pz - 6 && q[1] < S.pz + scene.fog.far; }); }
+function ruinsStrip(){ // far view: a shelled skyline, one gutted tower, smoke
+  var W0 = 2048, H0 = 512, c = document.createElement('canvas'); c.width = W0; c.height = H0; var g = c.getContext('2d'), X = function(a){ return W0 / 2 - a * W0 / 120; }, Y = function(e){ return H0 - e * H0 / 20; };
+  function block(a, wd, h, col, seed, win){ g.fillStyle = col; g.beginPath(); g.moveTo(X(a - wd / 2), H0); for (var i = 0; i <= 14; i++){ var u = i / 14; g.lineTo(X(a - wd / 2 + wd * u), Y(h * (0.72 + 0.34 * tNoise(u * 3.1 + seed * 5, 2)) - (tHash(i, seed) < 0.35 ? 0.35 : 0))); g.lineTo(X(a - wd / 2 + wd * Math.min(1, u + 0.071)), Y(h * (0.72 + 0.34 * tNoise(u * 3.1 + seed * 5, 2)))); } g.lineTo(X(a + wd / 2), H0); g.fill(); g.fillStyle = win; for (var y = 0.5; y < h * 0.70; y += 0.55) for (var x = -wd / 2 + 0.25; x < wd / 2 - 0.3; x += 0.48) if (tHash(Math.round(x * 40) + seed, Math.round(y * 40)) < 0.8) g.fillRect(X(a + x + 0.2), Y(y + 0.3), 0.22 * W0 / 120, 0.3 * H0 / 20); }
+  function plume(a, e, h, lean, al){ for (var i = 0; i < 70; i++){ var k = i / 70, x = a + lean * k * k + (tHash(i, a * 10 | 0) - 0.5) * (0.6 + 3.2 * k), y = e + h * k, r = (0.5 + 2.3 * k) * W0 / 120, q = g.createRadialGradient(X(x), Y(y), 0, X(x), Y(y), r); q.addColorStop(0, 'rgba(74,64,54,' + al * (1 - k * 0.8) + ')'); q.addColorStop(1, 'rgba(74,64,54,0)'); g.fillStyle = q; g.fillRect(X(x) - r, Y(y) - r, 2 * r, 2 * r); } }
+  plume(17, 3, 15, -9, 0.30); plume(-24, 3, 14, -8, 0.24);
+  for (var i = 0; i < 26; i++) block(-58 + i * 4.6 + tHash(i, 31), 3.2 + tHash(i, 32) * 1.6, 3.4 + tHash(i, 33) * 4.4, 'rgb(150,131,106)', i + 3, 'rgba(108,92,74,0.55)');
+  for (i = 0; i < 24; i++){ var a = -58 + i * 5.0 + tHash(i, 34); if (Math.abs(a) > 5) block(a, 3.0 + tHash(i, 35) * 1.8, 2.6 + tHash(i, 36) * 3.6, 'rgb(126,107,84)', i + 40, 'rgba(76,62,48,0.6)'); }
+  /* the tower: torn open from the shoulder down, floors showing */
+  g.fillStyle = 'rgb(112,94,74)'; g.beginPath(); [[3.3, 0], [3.3, 9.0], [3.0, 9.3], [2.5, 8.8], [2.2, 10.6], [1.7, 10.2], [1.4, 12.2], [0.6, 12.9], [0.2, 12.2], [-0.4, 13.4], [-1.2, 13.6], [-1.6, 13.0], [-2.2, 13.3], [-2.7, 12.7], [-2.7, 0]].forEach(function(p){ g.lineTo(X(p[0]), Y(p[1])); }); g.fill();
+  g.fillStyle = 'rgba(58,46,36,0.85)'; for (var y = 0.6; y < 12.2; y += 0.62) for (var x = -2.4; x < 3.0; x += 0.52){ var tp = x < 0.4 ? 12.6 : x < 1.6 ? 11.6 : x < 2.3 ? 9.8 : 8.4; if (y < tp - 0.5 && tHash(Math.round(x * 50) + 77, Math.round(y * 50)) < 0.86) g.fillRect(X(x + 0.24), Y(y + 0.34), 0.25 * W0 / 120, 0.34 * H0 / 20); }
+  g.fillStyle = 'rgb(66,54,43)'; g.beginPath(); [[2.9, 9.1], [1.6, 8.8], [0.9, 7.4], [1.2, 5.6], [0.7, 4.6], [1.7, 4.0], [2.2, 5.2], [3.1, 5.6]].forEach(function(p){ g.lineTo(X(p[0]), Y(p[1])); }); g.fill(); g.fillStyle = 'rgb(134,115,92)'; for (y = 4.7; y < 9; y += 0.62) g.fillRect(X(2.9), Y(y), (1.3 + tHash(y * 10 | 0, 5) * 0.6) * W0 / 120, 4); plume(1.6, 8.6, 11, 7, 0.34);
+  var im = g.getImageData(0, 0, W0, H0), d = im.data; for (var yy = 0; yy < H0; yy++){ var k = smooth01(((H0 - yy) * 20 / H0 - 0.1) / 4.4); for (var xx = 0; xx < W0; xx++) d[(yy * W0 + xx) * 4 + 3] *= k; } g.putImageData(im, 0, 0);
+  var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t;
+}
 /* ===== v1.11: STAGE 2 ジャングル build =====
    Daytime jungle on the SAME course skeleton as stage 1: ~200 m,
    the same three lanes (edge rows at |x| = P.LANE_X, the centre an
@@ -2700,64 +2850,7 @@ function makeCollapseBlocker(x, z){
   var w = stageWorlds[2];
   buildGroup = w.group; pathIdx = 2;
   obstacles = w.obstacles; covers = w.covers; enemies = w.enemies;
-  /* ground: dusty rubble plain under everything */
-  var ground = new THREE.Mesh(new THREE.PlaneGeometry(95, P.STREET_LEN + 110), new THREE.MeshLambertMaterial({map: ruinsGroundTexture()}));
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.03, P.STREET_LEN / 2 - 20); worldAdd(ground);
-  /* the road: a ribbon mesh that FOLLOWS the centreline (2 m segments,
-     half-width 8.8 m — the play clamp rides 0.25 m inside its edge) */
-  var roadTex = asphaltTexture(); roadTex.repeat.set(1, 1);
-  var rPos = [], rUv = [], rIdx = [];
-  for (var rz = -28, row = 0; rz <= 232; rz += 2, row++){
-    var cxr = pathX(rz);
-    rPos.push(cxr - 8.8, 0, rz, cxr + 8.8, 0, rz);
-    rUv.push(0, rz / 16, 1, rz / 16);
-    if (row > 0){ var b0 = (row - 1) * 2; rIdx.push(b0, b0 + 2, b0 + 1, b0 + 1, b0 + 2, b0 + 3); }
-  }
-  var rGeo = new THREE.BufferGeometry();
-  rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
-  rGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
-  rGeo.setIndex(rIdx);
-  rGeo.computeVertexNormals(); // hand-built geometry: Lambert needs normals, else the road renders black
-  var road = new THREE.Mesh(rGeo, new THREE.MeshLambertMaterial({map: roadTex, side: THREE.DoubleSide}));
-  worldAdd(road);
-  /* ruined buildings lining the route (scenery only — beyond the
-     |rel| = 8.55 play clamp; some half-collapsed, some leaning) */
-  var ruinTex = [buildingTexture('#8d8378', 0.02), buildingTexture('#7a6a58', 0.02), buildingTexture('#99917f', 0.02), buildingTexture('#6f6252', 0.02)];
-  for (var bz = -22; bz < 228; bz += 7.5 + Math.random() * 3){
-    for (var sd = -1; sd <= 1; sd += 2){
-      if (Math.random() < 0.18) continue;
-      var bw = 5 + Math.random() * 4, bd = 5 + Math.random() * 4;
-      var bh = Math.random() < 0.35 ? 2.5 + Math.random() * 2.5 : 5 + Math.random() * 8;
-      var bg2 = new THREE.Group();
-      var walls = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), new THREE.MeshLambertMaterial({map: ruinTex[Math.floor(Math.random() * 4)]}));
-      walls.position.y = bh / 2; bg2.add(walls);
-      if (Math.random() < 0.5){
-        var rslab = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.8, 0.35, bd * 0.7), ruinsConcreteMat);
-        rslab.position.set(-sd * 1.2, bh + 0.1, 0); rslab.rotation.z = sd * 0.35; bg2.add(rslab);
-      }
-      bg2.position.set(pathX(bz) + sd * (12.6 + Math.random() * 4.5), 0, bz + Math.random() * 2);
-      bg2.rotation.y = (Math.random() - 0.5) * 0.2;
-      worldAdd(bg2);
-    }
-  }
-  /* broken wall stubs along both street edges (scenery, outside the clamp) */
-  for (var wz = -18; wz < 224; wz += 6.5){
-    for (var ws = -1; ws <= 1; ws += 2){
-      if (Math.random() < 0.3) continue;
-      var wh = 1 + Math.random() * 1.3;
-      var stub2 = new THREE.Mesh(new THREE.BoxGeometry(3.6 + Math.random() * 2, wh, 0.5), ruinsConcreteMat);
-      stub2.position.set(pathX(wz) + ws * 9.7, wh / 2, wz);
-      stub2.rotation.y = (Math.random() - 0.5) * 0.3;
-      worldAdd(stub2);
-    }
-  }
-  /* rubble piles just outside the lanes (scenery) */
-  for (var rpz = -14; rpz < 220; rpz += 9 + Math.random() * 6){
-    var pile = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9 + Math.random() * 0.9, 0), Math.random() < 0.5 ? ruinsRockMat : ruinsDarkMat);
-    pile.scale.y = 0.55;
-    pile.position.set(pathX(rpz) + (Math.random() < 0.5 ? -1 : 1) * (10.4 + Math.random() * 2), 0.35, rpz);
-    worldAdd(pile);
-  }
+  /* v1.32: ground, houses, rubble, poles, smoke and sky come from TERRAIN[2] */
   /* cover chains: stage 1's rhythm and pattern, in path coordinates */
   var coverPattern = [
     ['car', 'regular', 0], ['tree'], ['car', 'compact', 0], ['car', 'van', 0],
@@ -2766,7 +2859,7 @@ function makeCollapseBlocker(x, z){
   var burntCols = [0x2e2a26, 0x3a3230, 0x26221f, 0x40342a, 0x33261e, 0x2b2b30];
   var bi = 0;
   function ruinsCover(p, x, z, mirror){
-    if (p[0] === 'tree') makeRubble(x, z);
+    if (p[0] === 'tree') ruinsRubble(x, z);
     else addCar(x, z, p[1], p[1] === 'regular' && p[2] ? mirror * p[2] : p[2], true, burntCols[bi++ % burntCols.length]);
   }
   function placeRuinsChain(laneOff, z0, mirror, ruinK, ruinFn){
@@ -2775,8 +2868,8 @@ function makeCollapseBlocker(x, z){
       ruinsCover(coverPattern[k % coverPattern.length], pathX(cz) + laneOff, cz, mirror);
     }
   }
-  placeRuinsChain( P.LANE_X, 5,     1, 4,  function(){ makeBendRuin(6.4, 43, 2.3, 4.2); });   // left edge; ruin A replaces the z=43 station
-  placeRuinsChain(-P.LANE_X, 9.25, -1, 11, function(){ makeBendRuin(-9.7, 116, 2.0, 4.2); }); // right edge; ruin B replaces the z=113.75 station
+  placeRuinsChain( P.LANE_X, 5,     1, 4,  function(){ ruinsBend(6.4, 43, 2.3, 4.2); });   // left edge; ruin A replaces the z=43 station
+  placeRuinsChain(-P.LANE_X, 9.25, -1, 11, function(){ ruinsBend(-9.7, 116, 2.0, 4.2); }); // right edge; ruin B replaces the z=113.75 station
   /* centre chain: covers flank the open path, alternating sides —
      stage 1's rules verbatim (sideways compact straightened, diagonal
      regular nosing toward the path, k=20 yaw flip for the goal run) */
@@ -2785,7 +2878,7 @@ function makeCollapseBlocker(x, z){
       var p = coverPattern[k % coverPattern.length];
       var flank = (k % 2 === 0) ? P.CENTRE_COVER_X : -P.CENTRE_COVER_X;
       var x = pathX(cz) + flank;
-      if (p[0] === 'tree') makeRubble(x, cz);
+      if (p[0] === 'tree') ruinsRubble(x, cz);
       else {
         var mirrorC = (flank > 0 ? -1 : 1);
         if (k === 20) mirrorC = -mirrorC;
@@ -2796,17 +2889,15 @@ function makeCollapseBlocker(x, z){
     }
   })();
   /* three collapsed ruins ON the centre path (stage 1's blocker z) */
-  [58.3, 105.8, 143.8].forEach(function(bz3){ makeCollapseBlocker(pathX(bz3), bz3); });
+  [58.3, 105.8, 143.8].forEach(function(bz3){ ruinsCollapse(pathX(bz3), bz3); });
   /* goal gate at the bent path's end + the dust glow beyond */
   var gx = pathX(P.STREET_LEN);
   [-1, 1].forEach(function(sd2){
-    var post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 5.2, 0.5), ruinsConcreteMat);
-    post.position.set(gx + sd2 * 8.8, 2.6, P.STREET_LEN); worldAdd(post);
+    var post = new THREE.Mesh(flatMerge([slab(0.62, 5.2, 0.62, 0, 0, 0, 0.05), slab(1.1, 0.5, 1.1, 0, 0, 0, 0.06)].concat(rubbleHeap(sd2 + 90, 0.9, 0.9, 0.7, 12))), ruinParts().rub);
+    post.castShadow = post.receiveShadow = true; post.position.set(gx + sd2 * 8.9, 0, P.STREET_LEN); worldAdd(post);
   });
   var gbar = new THREE.Mesh(new THREE.BoxGeometry(18.1, 0.5, 0.5), new THREE.MeshBasicMaterial({color:0xffcf4d}));
   gbar.position.set(gx, 5.2, P.STREET_LEN); worldAdd(gbar);
-  var glow = new THREE.Mesh(new THREE.PlaneGeometry(46, 26), new THREE.MeshBasicMaterial({color:0xd8b083, transparent:true, opacity:0.33, fog:false}));
-  glow.position.set(gx, 9, P.STREET_LEN + 42); worldAdd(glow);
   /* enemies: the same five sprite types, 11 total, same wave order as
      stages 1–2 (agent -> agent -> agent -> sniper -> agent -> runner
      -> launcher -> heavy -> agent -> sniper -> agent), spread
