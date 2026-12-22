@@ -163,7 +163,7 @@
       <button id="startbtn" class="widebtn" type="button">はじめる</button>
       <button id="continuebtn" class="widebtn" type="button">つづける</button>
     </div>
-    <div class="version">REDLINE AGENT prototype v1.40</div>
+    <div class="version">REDLINE AGENT prototype v1.41</div>
   </div>
   <div id="confirm" class="overlay hidden">
     <div class="otitle" id="confirmtitle">確認 1 / 3</div>
@@ -413,9 +413,9 @@ newStageWorld({ bg: 0xb4bcc0, fogNear: 30, fogFar: 104,          // stage 11: th
 newStageWorld({ bg: 0xc2cfd2, fogNear: 34, fogFar: 116,          // stage 12: the space elevator's building site (v1.40: tropical noon, cumulus)
                 hemiSky: 0xb4cdea, hemiGround: 0x9a8a72, hemiInt: 0.66,
                 sunCol: 0xfff0d2, sunInt: 0.92, sunPos: [17, 28, 23] });
-newStageWorld({ bg: 0x0d1220, fogNear: 26, fogFar: 92,           // stage 13: doomsday clock-tower plaza at night, wet stone, lamp glow
-                hemiSky: 0x93a9cc, hemiGround: 0x12141c, hemiInt: 0.85,
-                sunCol: 0xcfe0ff, sunInt: 0.5, sunPos: [-12, 30, -8] });
+newStageWorld({ bg: 0x2b2a42, fogNear: 30, fogFar: 108,          // stage 13: the doomsday clock tower, storm night (v1.41: gold face, violet cloud)
+                hemiSky: 0x9a9fd0, hemiGround: 0x34303a, hemiInt: 0.62,
+                sunCol: 0xffc88a, sunInt: 0.44, sunPos: [-4, 24, 22] });
 /* v1.12 — stage 3 centreline. The route is a smooth function of z:
    straight to z=34, bend A swings left to −6.5 by z=60, hold to z=104,
    bend B swings right to +4.5 by z=130, hold to the goal. pathX(z)
@@ -1597,6 +1597,8 @@ var TERRAIN = {
        shadow: { back: 16, ahead: 50, half: 20, step: 8 } },
   8: { style: 'alley', half: 12.2, inner: 9.0, outerFrom: 9.9, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x0c1322, skyMid: 0x1a2538, haze: 0x222e42, glow: 0, flat: true,
        shadow: { back: 16, ahead: 52, half: 24, step: 8 } },
+  12: { style: 'clock', half: 13, inner: 9.2, outerFrom: 10.2, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x0c0d1c, skyMid: 0x1f2038, haze: 0x2b2a42, glow: 0, flat: true,
+       shadow: { back: 16, ahead: 52, half: 24, step: 8 } },
   11: { style: 'site', half: 44, inner: 9.6, outerFrom: 10.2, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x2a62a8, skyMid: 0x6fa6d2, haze: 0xc2cfd2, glow: 0, flat: true,
        shadow: { back: 16, ahead: 54, half: 28, step: 8 } },
   10: { style: 'plaza', half: 12.2, inner: 9.0, outerFrom: 9.9, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x667a92, skyMid: 0x8b9cad, haze: 0xb4bcc0, glow: 0, flat: true,
@@ -1648,10 +1650,10 @@ var tShadowChunk = (function(){
    (free-standing rock, sand at its foot and on its ledges), 'rust' --- */
 function terrainMaterial(cfg, kind, opt){
   var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, vertexColors: kind === 'ruinwall' || kind === 'adobe' || kind === 'wood' || kind === 'box' || kind === 'gear' || kind === 'stencil' || kind === 'steel' || kind === 'tile' || kind === 'stone', side: kind === 'rust' || kind === 'ruinwall' ? THREE.DoubleSide : THREE.FrontSide });
-  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', souk = cfg.style === 'souk', port = cfg.style === 'port', bridge = cfg.style === 'bridge', station = cfg.style === 'station', alley = cfg.style === 'alley', plaza = cfg.style === 'plaza', site = cfg.style === 'site', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins || souk;
+  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', souk = cfg.style === 'souk', port = cfg.style === 'port', bridge = cfg.style === 'bridge', station = cfg.style === 'station', alley = cfg.style === 'alley', plaza = cfg.style === 'plaza', site = cfg.style === 'site', clock = cfg.style === 'clock', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins || souk;
   m.onBeforeCompile = function(sh){
     var U = sh.uniforms; U.uTime = tTime;
-    U.tN = { value: tNoiseTex }; if (city){ U.tB = { value: tCity.tex }; U.uL = tCity.uL; U.uC = tCity.uC; } else if (port) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tPort[k]; }); else if (bridge) ['uL', 'uC', 'uB', 'uBH'].forEach(function(k){ U[k] = tBr[k]; }); else if (station) ['uL', 'uC', 'uB', 'uBC'].forEach(function(k){ U[k] = tSt[k]; }); else if (alley) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tAl[k]; }); else if (plaza) ['uB', 'uBC', 'uRain'].forEach(function(k){ U[k] = tPz[k]; }); else if (cfg.img.length) U.tClay = { value: tImage(cfg.img[0]) };
+    U.tN = { value: tNoiseTex }; if (city){ U.tB = { value: tCity.tex }; U.uL = tCity.uL; U.uC = tCity.uC; } else if (port) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tPort[k]; }); else if (bridge) ['uL', 'uC', 'uB', 'uBH'].forEach(function(k){ U[k] = tBr[k]; }); else if (station) ['uL', 'uC', 'uB', 'uBC'].forEach(function(k){ U[k] = tSt[k]; }); else if (alley) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tAl[k]; }); else if (plaza) ['uB', 'uBC', 'uRain'].forEach(function(k){ U[k] = tPz[k]; }); else if (clock) { ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC', 'uFl'].forEach(function(k){ U[k] = tCk[k]; }); U.tDl = tCk.tDl || (tCk.tDl = { value: clockDial() }); } else if (cfg.img.length) U.tClay = { value: tImage(cfg.img[0]) };
     U.cA = { value: new THREE.Color(cfg.sandA) }; U.cB = { value: new THREE.Color(cfg.sandB) }; U.cPan = { value: new THREE.Color(cfg.pan) };
     if (rocky && cfg.img.length){ U.tStrata = { value: tImage(cfg.img[1]) }; U.tRed = { value: tImage(cfg.img[2]) }; U.cRock = { value: new THREE.Color(cfg.rockTint) }; }
     if (opt && opt.body !== undefined) U.cBody = { value: new THREE.Color(opt.body) };
@@ -1667,7 +1669,7 @@ function terrainMaterial(cfg, kind, opt){
       'vec3 gn = normalize(vWn); vec3 vd = vWp - cameraPosition; float dist = length(vd);',
       'vec4 n1 = texture2D(tN, vWp.xz * 0.0011), n2 = texture2D(tN, vWp.xz * 0.013 + 0.37);',
       'float grain = texture2D(tN, vWp.xz * 0.11).b, n3 = texture2D(tN, vWp.xz * 0.034).r;'];
-    if (port) f = f.concat(portShade(kind)); else if (bridge) f = f.concat(bridgeShade(kind)); else if (station) f = f.concat(stationShade(kind)); else if (alley) f = f.concat(alleyShade(kind)); else if (plaza) f = f.concat(plazaShade(kind)); else if (site) f = f.concat(siteShade(kind)); else {
+    if (port) f = f.concat(portShade(kind)); else if (bridge) f = f.concat(bridgeShade(kind)); else if (station) f = f.concat(stationShade(kind)); else if (alley) f = f.concat(alleyShade(kind)); else if (plaza) f = f.concat(plazaShade(kind)); else if (site) f = f.concat(siteShade(kind)); else if (clock) f = f.concat(clockShade(kind)); else {
     if (city) f.unshift('vec3 em = vec3(0.0);'); if (city) f = f.concat(cityShade(kind)); else if (ruins) f = f.concat(ruinsShade(kind)); else if (souk) f = f.concat(soukShade(kind)).map(function(t){ return t.replace('GRAINX', 'max(g1, g2) * 0.5 + min(g1, g2) * 0.5'); }); else if (jungle) f = f.concat(kind === 'paint' || kind === 'cloth' || kind === 'conc' ? facilityShade(kind) : jungleShade(kind, cfg)).map(function(t){ return t.replace(/PADZ/g, cfg.pad ? 'vec2(' + cfg.pad.map(function(v){ return v.toFixed(1); }).join(',') + ')' : '').replace('BARKUV', opt && opt.lying ? 'vec2(vWp.y + vWp.z, vWp.x)' : 'vec2(vWp.x + vWp.z, vWp.y)'); });
     else {
     f.push(
@@ -1705,8 +1707,8 @@ function terrainMaterial(cfg, kind, opt){
     f.push('diffuseColor.rgb = col;'); if (kind === 'stencil') f.push('diffuseColor.a = stencil;');
     sh.fragmentShader = 'uniform sampler2D tN, tClay; uniform vec3 cA, cB, cPan; uniform float uTime;\n' + (ground ? 'varying float vAo;\n' : '') +
       (rocky ? 'uniform sampler2D tStrata, tRed; uniform vec3 cRock;\n' : '') + (opt && opt.body !== undefined ? 'uniform vec3 cBody;\n' : '') +
-      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : bridge ? BRIDGE_GLSL + '\n' : station ? STATION_GLSL + '\n' : alley ? ALLEY_GLSL + '\n' : plaza ? PLAZA_GLSL + '\n' : site ? SITE_GLSL + '\n' : port ? PORT_GLSL + '\n' + (kind === 'box' ? 'varying vec3 vCu;\n' : kind === 'stencil' ? 'varying vec3 vCu; varying vec2 vTu; uniform sampler2D tDec;\n' : '') : '') +
-      sh.fragmentShader.replace('#include <emissivemap_fragment>', city || port || bridge || station || alley || plaza || site ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
+      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : bridge ? BRIDGE_GLSL + '\n' : station ? STATION_GLSL + '\n' : alley ? ALLEY_GLSL + '\n' : plaza ? PLAZA_GLSL + '\n' : site ? SITE_GLSL + '\n' : clock ? CLOCK_GLSL + '\n' : port ? PORT_GLSL + '\n' + (kind === 'box' ? 'varying vec3 vCu;\n' : kind === 'stencil' ? 'varying vec3 vCu; varying vec2 vTu; uniform sampler2D tDec;\n' : '') : '') +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', city || port || bridge || station || alley || plaza || site || clock ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
         .replace('#include <lights_phong_pars_fragment>', THREE.ShaderChunk.lights_phong_pars_fragment.replace(/reflectedLight\.directSpecular \+=[^;]*;/, '')) // nothing here shines
         .replace('#include <shadowmap_pars_fragment>', tShadowChunk)
         .replace('#include <normal_fragment_maps>', [
@@ -1722,7 +1724,7 @@ function outerRelief(cfg, x, z){ // height added to groundY beyond the lanes
   if (cfg.style === 'jungle') return jungleRelief(cfg, x, z);
   if (cfg.style === 'ruins') return ruinsRelief(cfg, x, z);
   if (cfg.style === 'souk') return -0.03;
-  if (cfg.style === 'bridge' || cfg.style === 'station' || cfg.style === 'alley' || cfg.style === 'plaza') return 0;
+  if (cfg.style === 'bridge' || cfg.style === 'station' || cfg.style === 'alley' || cfg.style === 'plaza' || cfg.style === 'clock') return 0;
   if (cfg.style === 'site') return siteRelief(x, z);
   if (cfg.style === 'port') return x < PORT_EDGE ? -3.2 : -0.02;
   var ax = Math.abs(x);
@@ -1801,7 +1803,7 @@ function buildTerrainGround(w, cfg){
     var me = new THREE.Mesh(g, mats[pt[2]]); me.receiveShadow = true; me.castShadow = pt[2] === 'wall'; me.name = 'terrain-' + pt[2]; me.userData.span = [z0 + ra * dz, z0 + rb * dz];
     w.group.add(me);
   });
-  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else if (cfg.style === 'souk') buildSouk(w, cfg); else if (cfg.style === 'port') buildPortSite(w, cfg); else if (cfg.style === 'bridge') buildBridgeSite(w, cfg); else if (cfg.style === 'station') buildStationHall(w, cfg); else if (cfg.style === 'alley') buildAlleySite(w, cfg); else if (cfg.style === 'plaza') buildPlazaSite(w, cfg); else if (cfg.style === 'site') buildSite(w, cfg); else buildTerrainLitter(w, cfg);
+  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else if (cfg.style === 'souk') buildSouk(w, cfg); else if (cfg.style === 'port') buildPortSite(w, cfg); else if (cfg.style === 'bridge') buildBridgeSite(w, cfg); else if (cfg.style === 'station') buildStationHall(w, cfg); else if (cfg.style === 'alley') buildAlleySite(w, cfg); else if (cfg.style === 'plaza') buildPlazaSite(w, cfg); else if (cfg.style === 'site') buildSite(w, cfg); else if (cfg.style === 'clock') buildClockSquare(w, cfg); else buildTerrainLitter(w, cfg);
 }
 /* --- layered rock: a rounded block cut into beds, one welded surface --- */
 function mergeGeos(list){
@@ -1943,10 +1945,10 @@ function skyStrip(cfg){ // 120 degrees wide, 20 high; bottom edge = 0 degrees
 }
 function buildTerrainSky(w, cfg){
   var mat = new THREE.ShaderMaterial({ depthWrite: false, side: THREE.BackSide,
-    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'site' ? siteStrip() : cfg.style === 'plaza' ? plazaStrip() : cfg.style === 'alley' ? alleyStrip() : cfg.style === 'bridge' ? bridgeStrip() : cfg.style === 'port' ? portStrip() : cfg.style === 'souk' ? soukStrip() : cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
-                uDust: { value: 0 }, uTime: tTime, uSun: { value: new THREE.Vector3().fromArray(w.env.sunPos).normalize() } },
+    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'clock' ? clockStrip() : cfg.style === 'site' ? siteStrip() : cfg.style === 'plaza' ? plazaStrip() : cfg.style === 'alley' ? alleyStrip() : cfg.style === 'bridge' ? bridgeStrip() : cfg.style === 'port' ? portStrip() : cfg.style === 'souk' ? soukStrip() : cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
+                uDust: { value: 0 }, uTime: tTime, uFl: tCk.uFl, uSun: { value: new THREE.Vector3().fromArray(w.env.sunPos).normalize() } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
-    fragmentShader: cfg.style === 'site' ? siteSkyFragment() : cfg.style === 'plaza' ? plazaSkyFragment() : cfg.style === 'alley' ? alleySkyFragment() : cfg.style === 'bridge' ? bridgeSkyFragment() : [
+    fragmentShader: cfg.style === 'clock' ? clockSkyFragment() : cfg.style === 'site' ? siteSkyFragment() : cfg.style === 'plaza' ? plazaSkyFragment() : cfg.style === 'alley' ? alleySkyFragment() : cfg.style === 'bridge' ? bridgeSkyFragment() : [
       'uniform sampler2D tN, tS; uniform vec3 cTop, cMid, cHaze, uSun; uniform float uDust, uGlow; varying vec3 vD;',
       'void main(){ vec3 d = normalize(vD); float el = degrees(asin(clamp(d.y, -1.0, 1.0))), az = degrees(atan(d.x, d.z));',
       ' vec3 c = mix(cHaze, cMid, smoothstep(3.5, 9.0, el)); c = mix(c, cTop, smoothstep(5.5, 24.0, el));',
@@ -2011,7 +2013,7 @@ function terrainFrame(){
   if (w.sky) w.sky.material.uniforms.uDust.value = W.intensity;
   var reach = scene.fog.far - 8; // nothing past the fog's end is drawn: it could only cut holes in the far view
   w.group.children.forEach(function(m){ var sp = m.userData.span; if (sp) m.visible = sp[1] > S.pz - 16 && sp[0] < S.pz + Math.min(reach, m.userData.far || (m.isInstancedMesh ? 55 : 86)); }); // past the fog's end nothing is drawn
-  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w); else if (cfg.style === 'souk') soukFrame(); else if (cfg.style === 'port') portFrame(w); else if (cfg.style === 'bridge') bridgeFrame(w); else if (cfg.style === 'station') stationFrame(w); else if (cfg.style === 'alley') alleyFrame(w); else if (cfg.style === 'plaza') plazaFrame(w); else if (cfg.style === 'site') siteFrame(w);
+  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w); else if (cfg.style === 'souk') soukFrame(); else if (cfg.style === 'port') portFrame(w); else if (cfg.style === 'bridge') bridgeFrame(w); else if (cfg.style === 'station') stationFrame(w); else if (cfg.style === 'alley') alleyFrame(w); else if (cfg.style === 'plaza') plazaFrame(w); else if (cfg.style === 'site') siteFrame(w); else if (cfg.style === 'clock') clockFrame(w);
   if (!cfg.shadow) return;
   var s = cfg.shadow, at = Math.round(S.pz / s.step) * s.step;
   if (w.shadowAt === at) return;
@@ -3662,6 +3664,204 @@ function siteFrame(w){
   var best = SI_WELD[0], bd = 1e9; SI_WELD.forEach(function(q){ var d = Math.abs(q[2] - S.pz - 16); if (d < bd){ bd = d; best = q; } }); w.sparks.visible = bd < 40; if (w.sparks.visible){ var a = w.sparks.geometry.attributes.position; for (i = 0; i < a.count; i++){ var k = (t * (0.9 + 0.5 * tHash(i, 730)) + tHash(i, 731)) % 1, an = tHash(i, 732) * 6.28, sp = 0.6 + 1.5 * tHash(i, 733); a.setXYZ(i, best[0] + Math.cos(an) * sp * k, Math.max(0.03, best[1] + 0.9 * k - 6.2 * k * k), best[2] + Math.sin(an) * sp * k); } a.needsUpdate = true; }
   w.dust.forEach(function(m, n){ var a = tHash(n, 61), x = 18 - ((t * (2.6 + 3 * a) + n * 9.7) % 36), z = S.pz + 7 + ((n * 4.1 - S.pz + 1e4) % 58), s = 5 + 6 * tHash(n, 62); m.position.set(x, 1.1 + 2.0 * tHash(n, 63), z); m.scale.set(s * 2.0, s * 0.62, 1); m.material.opacity = 0.34 * W.intensity * Math.min(1, (18 - Math.abs(x)) / 6) * Math.min(1, (z - S.pz - 6) / 8); });
 }
+/* ===== v1.41: THE DOOMSDAY CLOCK TOWER (stage 13, the last) =====
+   Storm night on a gothic square. The tower is far away and huge: it is a
+   painted sheet kept at 150 m whose size follows the true distance, so it
+   grows as she advances; the minute hand walks to midnight with her. Its
+   lit face is in the wet paving's mirror rays, like the house fronts. */
+var CK_X = 10.4, CK_NB = PORT_NB, CK_NP = PORT_NP, CK_FACE = [52, 16.5, 400]; // face centre y, radius, z
+var tCk = { lights: [], lamps: [], boxes: [], uL: { value: [] }, uC: { value: [] }, uB: { value: [] }, uBC: { value: [] }, uP: { value: [] }, uPC: { value: [] }, uFl: { value: 0 }, uMin: { value: 0 } };
+(function(){ var i; for (i = 0; i < CITY_N; i++){ tCk.uL.value.push(new THREE.Vector4(0, -50, 0, 1)); tCk.uC.value.push(new THREE.Vector3()); } for (i = 0; i < CK_NB; i++){ tCk.uB.value.push(new THREE.Vector4(0, -500, 1, 1)); tCk.uBC.value.push(new THREE.Vector4()); } for (i = 0; i < CK_NP; i++){ tCk.uP.value.push(new THREE.Vector3(0, -50, 0)); tCk.uPC.value.push(new THREE.Vector3()); } })();
+function ckHeight(k, s){ return 11.6 + (((k * 3 + (s ? 2 : 0)) % 4 + 4) % 4) * 1.5; } // same formula in the shader
+var CLOCK_GLSL = [PORT_GLSL.slice(0, PORT_GLSL.indexOf('vec3 portMirror(')), 'uniform float uFl; uniform sampler2D tDl;',
+  'vec3 clockSky(vec3 r){ float e = max(r.y, 0.0), w = max(dot(normalize(r.xz + vec2(1e-5)), vec2(0.0, 1.0)), 0.0); vec3 c = mix(vec3(0.175, 0.170, 0.235), vec3(0.070, 0.075, 0.130), smoothstep(0.0, 0.6, e)); return c + vec3(0.46, 0.27, 0.12) * pow(w, 26.0) * exp(-e * 3.4) * 0.75 + vec3(0.42, 0.46, 0.62) * uFl; }',
+  'float ckH(float k, float s){ return 11.6 + mod(k * 3.0 + (s > 0.5 ? 2.0 : 0.0) + 400.0, 4.0) * 1.5; }',
+  'float lanc(vec2 p, float hw, float ys){ float x = abs(p.x); return p.y > ys ? length(vec2(x + hw, p.y - ys)) - 2.0 * hw : x - hw; }', // pointed arch, open downwards
+  /* a gothic front, 19 m plots of five bays. returns light, writes stone */
+  'vec3 clockFront(float z, float y, float s, float bl, vec2 sl, out vec3 wall){ float k = floor((z + 12.1) / 19.0), u = z + 12.1 - 19.0 * k, id = k * 2.0 + s, r0 = ch(vec2(id, 4.0)); vec3 b = mix(vec3(0.335, 0.335, 0.375), vec3(0.420, 0.385, 0.360), r0); wall = b; if (u > 18.2) { wall = vec3(0.04); return vec3(0.0); } float bw = 3.64, bi = floor(u / bw), f = u - (bi + 0.5) * bw, r = ch(vec2(bi + 2.0, id * 5.0));',
+  ' float cy = abs(fract(y / 0.48) - 0.5) * 0.48, row = floor(y / 0.48), cx = abs(fract((u + mod(row, 2.0) * 0.45) / 0.9) - 0.5) * 0.9; wall *= (0.84 + 0.24 * ch(vec2(row, floor((u + mod(row, 2.0) * 0.45) / 0.9) + id * 9.0))) * (1.0 - 0.40 * (1.0 - smoothstep(0.008, 0.022 + bl, min(0.24 - cy, 0.45 - cx))));',
+  ' if (y < 4.9) {', // arcade: deep moulded arches, tracery in the heads, leaded glass or oak doors
+  '  float d = max(lanc(vec2(f, y), 1.12, 2.35), 0.35 - y), rim = 1.0 - smoothstep(0.30, 0.32 + bl, d), op = 1.0 - smoothstep(-bl, 0.01 + bl, d); wall = mix(wall, b * (1.22 - 0.5 * step(0.5, fract(d * 9.0))), rim * (1.0 - op)); vec2 g = vec2(f, y) + sl * 0.16; float dg = max(lanc(g, 1.12, 2.35), 0.35 - g.y), gl = op * (1.0 - smoothstep(-bl, 0.01 + bl, dg)); wall = mix(wall, b * 0.34, op * (1.0 - gl));',
+  '  float m1 = lanc(vec2(abs(g.x) - 0.55, g.y), 0.47, 2.05), rose = length(g - vec2(0.0, 3.32)) - 0.40, tr = smoothstep(0.02, 0.05 + bl, min(m1, max(rose, -9.0))); float sil = abs(length(g - vec2(0.0, 3.32)) - 0.20); tr = max(tr, (1.0 - smoothstep(0.02, 0.035 + bl, sil)) * step(rose, 0.0)); wall = mix(wall, b * 0.95, gl * tr); float pn = gl * (1.0 - tr);',
+  '  if (r > 0.62) { float pl = abs(fract(g.x / 0.26) - 0.5) * 0.26; wall = mix(wall, vec3(0.150, 0.088, 0.055) * (0.75 + 0.5 * ch(vec2(floor(g.x / 0.26), id))) * (1.0 - 0.6 * (1.0 - smoothstep(0.006, 0.014 + bl, 0.13 - pl))) * (1.0 - 0.7 * step(abs(fract(g.y / 0.9) - 0.5), 0.05)), pn); return vec3(0.0); }',
+  '  vec2 q = vec2(g.x + g.y, g.x - g.y) / 0.21, qi = floor(q), qf = abs(fract(q) - 0.5); float ld = smoothstep(0.40, 0.47, max(qf.x, qf.y)) * (1.0 - smoothstep(0.02, 0.05, bl)), h = ch(qi + id); vec3 gc = r < 0.20 ? (h < 0.34 ? vec3(1.0, 0.16, 0.10) : h < 0.62 ? vec3(0.16, 0.34, 1.0) : h < 0.86 ? vec3(1.0, 0.62, 0.16) : vec3(0.18, 0.75, 0.42)) : vec3(1.0, 0.64, 0.30) * (0.75 + 0.4 * h); gc = mix(gc, r < 0.20 ? vec3(0.62, 0.32, 0.36) : vec3(0.95, 0.61, 0.29), smoothstep(0.02, 0.06, bl)); wall = mix(wall, vec3(0.03, 0.04, 0.06), pn); return gc * (0.55 + 0.35 * smoothstep(0.4, 3.0, g.y)) * step(r, 0.46) * pn * (1.0 - ld * 0.9); }',
+  ' float H = ckH(k, s); if (y > H - 1.3) return vec3(0.0); float v = mod(y - 4.9, 3.4), fl = floor((y - 4.9) / 3.4); if (y > 4.9 + 3.4 * floor((H - 6.2) / 3.4)) return vec3(0.0); vec2 w1 = vec2(abs(f) - 0.62, v - 0.55); float d = max(lanc(w1, 0.44, 1.45), -w1.y), op = 1.0 - smoothstep(-bl, 0.01 + bl, d), rim = 1.0 - smoothstep(0.15, 0.17 + bl, d); wall = mix(wall, b * 1.20, rim * (1.0 - op));',
+  ' vec2 g = w1 + vec2(sl.x * 0.09 * sign(f), sl.y * 0.09); float gl = op * (1.0 - smoothstep(-bl, 0.01 + bl, max(lanc(g, 0.44, 1.45), -g.y))), mu = smoothstep(0.012, 0.026 + bl, abs(g.x)) * smoothstep(0.012, 0.024 + bl, abs(fract(g.y / 0.48) - 0.5) * 0.48); wall = mix(wall, b * 0.34, op * (1.0 - gl)); wall = mix(wall, mix(vec3(0.10), vec3(0.030, 0.038, 0.060) + clockSky(vec3(0.7, 0.3, 0.6)) * 0.22, mu), gl); float r2 = ch(vec2(bi + fl * 17.0 + step(0.0, f) * 5.0, id * 7.0));',
+  ' return mix(vec3(1.0, 0.62, 0.28), vec3(1.0, 0.78, 0.50), fract(r2 * 31.0)) * (0.55 + 0.5 * fract(r2 * 77.0)) * step(r2, 0.24) * gl * mu; }',
+  'vec3 clockMirror(vec3 p, vec3 r, float bl, out float hit){ hit = 80.0; vec3 sky = clockSky(r), c = sky; if (abs(r.x) < 2e-4) r.x = 2e-4; float t = ((r.x > 0.0 ? 10.4 : -10.4) - p.x) / r.x, y = p.y + r.y * t, z = p.z + r.z * t, sd = r.x > 0.0 ? 1.0 : 0.0;',
+  ' if (t < hit && y < ckH(floor((z + 12.1) / 19.0), sd)) { hit = t; vec3 w; vec3 e = clockFront(z, y, sd, bl, vec2(0.0), w); c = e * 1.1 + w * (vec3(0.150, 0.155, 0.215) + vec3(0.5) * uFl + portLit(vec3(sd > 0.5 ? 10.3 : -10.3, y, z), vec3(sd > 0.5 ? -1.0 : 1.0, 0.0, 0.0)) * 0.45); }',
+  ' vec2 iv = 1.0 / vec2(r.x, abs(r.z) < 1e-4 ? 1e-4 : r.z); for (int i = 0; i < ' + CK_NB + '; i++) { vec2 o = p.xz - uB[i].xy, t1 = (-uB[i].zw - o) * iv, t2 = (uB[i].zw - o) * iv, a = min(t1, t2), b = max(t1, t2); float tn = max(a.x, a.y), tf = min(b.x, b.y); if (tn < 0.01 || tn > tf || tn > hit) continue; float yy = p.y + r.y * tn; if (yy > uBC[i].w) continue; hit = tn; vec3 n = a.x > a.y ? vec3(-sign(r.x), 0.0, 0.0) : vec3(0.0, 0.0, -sign(r.z)); c = uBC[i].rgb * (vec3(0.16, 0.17, 0.23) + portLit(p + r * tn, n)); }',
+  ' c = mix(c, sky, clamp((hit - 16.0) / 62.0, 0.0, 1.0)); if (r.z > 0.05 && hit > 40.0) { vec3 q = p + r * ((' + CK_FACE[2].toFixed(1) + ' - p.z) / r.z); float d = length(q.xy - vec2(0.0, ' + CK_FACE[0].toFixed(1) + ')), so = 2.0 + bl * 70.0; c += vec3(1.30, 0.86, 0.38) * (1.0 - smoothstep(' + CK_FACE[1].toFixed(1) + ' - so * 0.4, ' + CK_FACE[1].toFixed(1) + ' + so, d)) / (1.0 + bl * 3.0) + vec3(0.42, 0.25, 0.10) * exp(-d * 0.040); } return c; }'
+].join('\n');
+function clockShade(kind){
+  var lt = kind === 'facade' || kind === 'stone' ? 'smoothstep(8.0, 10.2, abs(vWp.x))' : '0.0', amb = 'col * (pl * mix(1.35, 0.52, ' + lt + ') / (1.0 + 0.30 * dot(pl, vec3(0.33))) + vec3(0.55, 0.58, 0.72) * uFl)';
+  if (kind === 'facade') return [
+    'vec3 pl = portLit(vWp, gn); float hgt = 0.0; vec2 rip = vec2(0.0); vec3 col, em = vec3(0.0); float sd = vWp.x > 0.0 ? 1.0 : 0.0, bl = 0.004 + dist * 0.0012; vec2 suv = abs(gn.x) > 0.5 ? vWp.zy : vWp.xy;',
+    'if (abs(gn.x) > 0.5) em = clockFront(vWp.z, vWp.y, sd, bl, clamp(vec2(vd.z, vd.y) / max(abs(vd.x), 0.6), -2.2, 2.2), col); else col = vec3(0.30, 0.295, 0.33);',
+    'float a1 = texture2D(tN, suv * vec2(0.060, 0.0050)).r, a2 = texture2D(tN, suv * 0.040).g, a3 = texture2D(tN, suv * 0.23).b; col *= 0.74 + 0.24 * a2 + 0.24 * a3; col *= 1.0 - 0.24 * smoothstep(0.45, 0.95, a1) * smoothstep(0.5, 5.0, vWp.y); col *= 0.58 + 0.42 * smoothstep(0.0, 1.8, vWp.y + a2 * 0.6); hgt = a3 * 0.004 * (1.0 - smoothstep(12.0, 30.0, dist)); em += ' + amb + ';'];
+  if (kind === 'stone' || kind === 'gear' || kind === 'steel') return [
+    'vec3 pl = portLit(vWp, gn); float hgt = 0.0; vec2 rip = vec2(0.0), suv = abs(gn.y) > 0.6 ? vWp.xz : (abs(gn.x) > abs(gn.z) ? vWp.zy : vWp.xy); float a1 = texture2D(tN, suv * vec2(0.065, 0.0055)).r, a2 = texture2D(tN, suv * 0.040).g, a3 = texture2D(tN, suv * 0.23).b; vec3 col = pow(vColor, vec3(' + (kind === 'gear' ? '0.80' : kind === 'steel' ? '0.62' : '0.48') + '));',
+    kind === 'stone' ? 'col *= 0.72 + 0.26 * a2 + 0.26 * a3; col *= 1.0 - 0.20 * smoothstep(0.45, 0.95, a1); if (abs(gn.y) < 0.5 && vWp.y > 0.3) { float rw = floor(vWp.y / 0.46), cy2 = 0.23 - abs(fract(vWp.y / 0.46) - 0.5) * 0.46, uu = (suv.x + 0.42 * mod(rw, 2.0)) / 0.84, cx2 = (0.5 - abs(fract(uu) - 0.5)) * 0.84, big = max(smoothstep(8.3, 9.0, abs(vWp.x)), step(215.0, vWp.z)); col *= 1.0 - big * (0.34 * (1.0 - smoothstep(0.010, 0.024 + dist * 0.0012, min(cy2, cx2))) - 0.16 * (ch(vec2(rw, floor(uu))) - 0.5)); } col = mix(col, col * vec3(0.62, 0.78, 0.55), smoothstep(0.50, 0.78, a2) * 0.6); float gz = 0.10;'
+      : kind === 'steel' ? 'col *= 0.60 + 0.36 * a1 + 0.26 * a3; col = mix(col, vec3(0.25, 0.42, 0.38) * (0.7 + 0.5 * a3), smoothstep(0.42, 0.74, a1 * 0.6 + a2 * 0.4) * 0.65); float gz = 0.50;'
+      : 'col *= 0.80 + 0.18 * a1 + 0.16 * a3; float gz = 0.42;',
+    'col *= 0.62 + 0.38 * smoothstep(0.0, 1.0, vWp.y); float wt = smoothstep(0.55, 0.95, gn.y); vec3 rr = reflect(vd / dist, gn); float fz = pow(1.0 - clamp(dot(-vd / dist, gn), 0.0, 1.0), 3.0); vec3 em = clockSky(vec3(rr.x, abs(rr.y), rr.z)) * (0.10 + 0.70 * fz) * (gz + 0.6 * wt) + ' + amb + ';'];
+  return [
+    'float hgt = 0.0; vec2 rip = vec2(0.0); float ax = abs(vWp.x), fine = texture2D(tN, vWp.xz * 0.31).g, nearF = 1.0 - smoothstep(14.0, 38.0, dist), aa = 0.006 + dist * 0.0014; vec3 col; float jt, sh, br = 0.0;',
+    /* dark flags with paler bands; two great clock dials inlaid in brass and marble */
+    'float dz = vWp.z < 130.0 ? 58.3 : 200.0; vec2 dp = vec2(vWp.x, vWp.z - dz); float dr = length(dp);',
+    'if (dr < 8.1) { vec2 uvd = vec2(0.5 - dp.x / 16.4, 0.5 + dp.y / 16.4); vec4 dl = texture2D(tDl, uvd); float ri = floor(dr / 0.9), n = max(6.0, floor(6.2832 * (ri + 0.5) * 0.9 / 1.05)), th = (atan(dp.x, dp.y) / 6.2832 + 0.5) * n; vec2 e = (0.5 - abs(vec2(fract(th) - 0.5, fract(dr / 0.9) - 0.5))) * vec2(6.2832 * dr / n, 0.9); sh = ch(vec2(floor(th), ri + dz)); jt = 1.0 - smoothstep(0.006, 0.016 + aa, min(e.x, e.y)); col = mix(vec3(0.205, 0.210, 0.245), vec3(0.480, 0.460, 0.440), dl.g) * (0.82 + 0.30 * sh); br = dl.r * (0.75 + 0.25 * fine); col = mix(col, vec3(0.66, 0.46, 0.19), br) * (1.0 - 0.5 * jt * nearF * (1.0 - br)); }',
+    'else if (ax < 8.2) { float row = floor(vWp.z / 0.80); vec2 sz = vec2(1.24, 0.80), g = vec2(vWp.x + 0.62 * mod(row, 2.0), vWp.z) / sz, e = (0.5 - abs(fract(g) - 0.5)) * sz; sh = ch(floor(g)); jt = 1.0 - smoothstep(0.006, 0.016 + aa, min(e.x, e.y)); float bd = max(1.0 - smoothstep(0.30, 0.30 + aa, abs(fract(vWp.z / 9.6) - 0.5) * 9.6), 1.0 - smoothstep(0.14, 0.14 + aa, abs(ax - 4.6))); col = mix(vec3(0.275, 0.285, 0.330), vec3(0.440, 0.425, 0.410), bd * 0.85) * (0.72 + 0.44 * sh) * (1.0 - 0.55 * jt * nearF); }',
+    'else if (ax < 8.42) { float kz = abs(fract(vWp.z / 1.3) - 0.5) * 1.3; sh = ch(vec2(floor(vWp.z / 1.3), 9.0)); jt = 1.0 - smoothstep(0.008, 0.016 + aa, min(0.65 - kz, min(ax - 8.2, 8.42 - ax))); col = vec3(0.42, 0.41, 0.41) * (0.84 + 0.2 * sh) * (1.0 - 0.6 * jt); }',
+    'else { vec2 g = vec2(ax, vWp.z + 0.10 * floor(ax / 0.19)) / vec2(0.19, 0.20), e = 0.5 - abs(fract(g) - 0.5); sh = ch(floor(g) + 40.0); jt = 1.0 - smoothstep(0.05, 0.14 + aa * 3.0, min(e.x, e.y)); col = vec3(0.270, 0.265, 0.280) * (0.70 + 0.5 * sh * nearF + 0.2 * (1.0 - nearF)) * (1.0 - 0.6 * jt * nearF); }',
+    'col *= 0.72 + 0.26 * n3 + 0.26 * fine; col = mix(col, col * vec3(0.70, 0.88, 0.62), jt * smoothstep(0.50, 0.72, n2.g) * 0.8);',
+    'float pn = n1.b * 0.58 + n2.r * 0.34 + n3 * 0.08 + smoothstep(7.3, 8.1, ax) * (1.0 - smoothstep(8.16, 8.2, ax)) * 0.09, pu = smoothstep(0.535, 0.600, pn), wet = 0.52 + 0.35 * smoothstep(0.34, 0.54, pn);',
+    'col *= 1.0 - 0.32 * max(wet * 0.6, pu); vec2 nn = (vec2(sh, fract(sh * 13.0)) - 0.5) * 0.060 * nearF * (1.0 - pu) + (vec2(fine, grain) - 0.5) * 0.060 * (1.0 - pu) * (1.0 - smoothstep(24.0, 60.0, dist));',
+    'if (pu > 0.02 && dist < 28.0) { for (int k = 0; k < 2; k++) { vec2 g2 = vWp.xz * 1.4 + float(k) * 0.47, c2 = floor(g2), h2 = vec2(ch(c2), ch(c2 + 3.0)); vec2 q2 = fract(g2) - 0.25 - 0.5 * h2; float p2 = fract(uTime * 0.8 + h2.x * 7.0 + float(k) * 0.5), r2 = length(q2); nn += pu * normalize(q2 + 1e-4) * sin((r2 - p2 * 0.45) * 50.0) * exp(-abs(r2 - p2 * 0.45) * 24.0) * (1.0 - p2) * 0.09 * (1.0 - smoothstep(12.0, 28.0, dist)); } }',
+    'vec3 rn = normalize(vec3(nn.x, 1.0, nn.y)), rr = reflect(vd / dist, rn); rr.y = max(rr.y, 0.015); float nv = clamp(-vd.y / dist, 0.0, 1.0), kr = mix(0.20, 0.95, pow(1.0 - nv, 2.4)) * mix(wet * 0.66 * (1.0 - 0.7 * jt * nearF), 0.96, pu), ht; vec3 rf = clockMirror(vWp, rr, mix(0.30, 0.02, pu) + dist * 0.0022, ht); rf += cityStreaks(vWp, rr, mix(0.9, 0.14, pu)) * mix(1.0, 1.15, pu) * mix(0.25, 1.0, smoothstep(6.0, 24.0, ht));',
+    'vec3 em = rf * kr + rf * vec3(0.75, 0.50, 0.20) * br * 0.55 + col * (portLit(vWp, normalize(vec3(nn.x * 1.5, 1.0, nn.y * 1.5))) * 2.1 + vec3(0.5, 0.54, 0.70) * uFl); col *= 1.0 - kr * 0.55;'];
+}
+function clockDial(){ // inlay map: red = brass, green = pale marble
+  var c = document.createElement('canvas'); c.width = c.height = 1024; var g = c.getContext('2d'), R = 1024 / 16.4, i, B = 'rgb(255,0,0)', M = 'rgb(0,255,0)'; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); g.translate(512, 512); g.scale(R, R);
+  function ring(r, w, col){ g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  ring(6.55, 1.75, M); ring(7.95, 0.10, B); ring(7.45, 0.07, B); ring(5.62, 0.09, B); ring(3.3, 0.08, B); ring(2.0, 0.10, B);
+  for (i = 0; i < 60; i++){ g.save(); g.rotate(i * Math.PI / 30); g.fillStyle = B; g.fillRect(i % 5 ? -0.03 : -0.08, -7.92, i % 5 ? 0.06 : 0.16, 0.45); g.restore(); }
+  for (i = 0; i < 24; i++){ g.save(); g.rotate(i * Math.PI / 12); g.fillStyle = i % 2 ? M : B; g.beginPath(); g.moveTo(0, i % 2 ? -4.5 : -5.4); g.lineTo(0.30, -3.3); g.lineTo(-0.30, -3.3); g.fill(); g.restore(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = B; 'XII I II III IIII V VI VII VIII IX X XI'.split(' ').forEach(function(t, n){ g.save(); g.rotate(n * Math.PI / 6); g.translate(0, -6.52); g.scale(0.0145, 0.0145); g.font = '700 100px serif'; g.fillText(t, 0, 4); g.restore(); });
+  var t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; }
+function clockSkyFragment(){ return [
+  'uniform sampler2D tN, tS; uniform vec3 cTop, cMid, cHaze, uSun; uniform float uDust, uGlow, uTime, uFl; varying vec3 vD;',
+  'float cl(vec2 q){ return texture2D(tN, q).r * 0.50 + texture2D(tN, q * 2.3 + 0.31).g * 0.28 + texture2D(tN, q * 5.1 + 0.7).b * 0.16 + texture2D(tN, q * 11.0 + 0.2).a * 0.06; }',
+  'void main(){ vec3 d = normalize(vD); float el = degrees(asin(clamp(d.y, -1.0, 1.0))), az = degrees(atan(d.x, d.z)); vec3 c = mix(cHaze, cMid, smoothstep(0.5, 12.0, el)); c = mix(c, cTop, smoothstep(10.0, 40.0, el));',
+  /* the storm winds itself round the spire: an eye of gold in a wheel of cloud */
+  ' vec2 p = vec2(az, (el - 13.5) * 2.1); float rd = length(p), an = 2.6 * exp(-rd * 0.030) + uTime * 0.010, sn = sin(an), cs = cos(an); vec2 q = vec2(p.x * cs - p.y * sn, p.x * sn + p.y * cs) * vec2(0.00105, 0.00125); float a = cl(q), b = cl(q + normalize(p + 1e-3) * 0.0045); float k = smoothstep(0.28, 0.66, a) * smoothstep(-0.5, 4.0, el), lit = smoothstep(0.0, 1.0, (b - a) * 3.4 + 0.42);',
+  ' vec3 dk = vec3(0.052, 0.055, 0.092), g1 = mix(vec3(0.165, 0.170, 0.250), vec3(0.98, 0.56, 0.22), exp(-rd * 0.060)); c = mix(c, mix(dk, g1, lit), k * 0.88); c += vec3(0.80, 0.42, 0.14) * exp(-rd * 0.115) * 0.30;',
+  ' vec2 fp = vec2(az - 14.0, el - 15.0); c += vec3(0.60, 0.66, 0.90) * uFl * (0.30 + 1.10 * k * lit + 0.9 * exp(-dot(fp, fp) * 0.006));',
+  /* the bolt itself, off to the left of the tower */
+  ' if (uFl > 0.02 && el > 0.5 && el < 24.0) { float bx = 14.0 + (texture2D(tN, vec2(el * 0.017, 0.21)).r - 0.5) * 7.0 + (texture2D(tN, vec2(el * 0.075, 0.63)).g - 0.5) * 1.6; float w = abs(az - bx); c += vec3(0.85, 0.90, 1.0) * uFl * (1.3 * smoothstep(0.16, 0.04, w) + 0.35 * exp(-w * 1.6)); }',
+  ' vec4 s = texture2D(tS, clamp(vec2(0.5 - az / 120.0, el / 20.0), 0.0, 1.0)); c = mix(c, mix(s.rgb, cHaze, 0.18), s.a * step(0.0, el) * step(el, 19.9) * (1.0 - 0.5 * uDust)); gl_FragColor = vec4(mix(cHaze, c, smoothstep(-0.6, 2.4, el)), 1.0); }'].join('\n'); }
+function clockStrip(){ // roofs and lesser spires
+  var W0 = 2048, H0 = 512, c = document.createElement('canvas'); c.width = W0; c.height = H0; var g = c.getContext('2d'), u = W0 / 120, v = H0 / 20, X = function(a){ return W0 / 2 - a * u; }, Y = function(e){ return H0 - e * v; }, i;
+  function row(col, h, s, n){ g.fillStyle = col; for (var i = 0; i < n; i++){ var a = -60 + i * 120 / n, w = 120 / n * 1.08, hh = h * (0.5 + 0.8 * tHash(i, s)); g.fillRect(X(a + w), Y(hh), w * u + 1, H0); g.beginPath(); g.moveTo(X(a + w), Y(hh)); g.lineTo(X(a + w / 2), Y(hh + 1.2)); g.lineTo(X(a), Y(hh)); g.fill(); if (tHash(i, s + 1) < 0.3){ g.beginPath(); g.moveTo(X(a + w * 0.68), Y(hh)); g.lineTo(X(a + w * 0.5), Y(hh + 4.6)); g.lineTo(X(a + w * 0.32), Y(hh)); g.fill(); } } }
+  row('rgb(46,46,70)', 2.4, 131, 46); row('rgb(28,29,48)', 1.5, 151, 38); for (i = 0; i < 90; i++){ g.fillStyle = 'rgba(255,190,110,' + (0.4 + 0.5 * tHash(i, 90)) + ')'; g.fillRect(X(-60 + tHash(i, 192) * 120), Y(0.3 + tHash(i, 193) * 1.0), 2.4, 3.4); }
+  var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
+/* the tower's sheet: 96 m wide, 150 m high; the glass of the face is cut out and lit by the shader */
+function clockTowerSheet(){
+  var W0 = 1024, H0 = 1600, S0 = W0 / 96, c = document.createElement('canvas'); c.width = W0; c.height = H0; var g = c.getContext('2d'), X = function(x){ return W0 / 2 + x * S0; }, Y = function(y){ return H0 - y * S0; }, i, k;
+  function sh(w, a, b, m){ var l = g.createLinearGradient(X(-w), 0, X(w), 0); l.addColorStop(0, a); l.addColorStop(0.5, m || b); l.addColorStop(1, b); return l; }
+  function box(x, w, y0, y1, a, b){ g.fillStyle = a; g.fillRect(X(x - w / 2), Y(y1), w * S0, (y1 - y0) * S0); if (b){ g.fillStyle = b; g.fillRect(X(x - w / 2), Y(y1), w * 0.18 * S0, (y1 - y0) * S0); } }
+  function tri(x, w, y0, y1, a, b){ g.fillStyle = a; g.beginPath(); g.moveTo(X(x - w / 2), Y(y0)); g.lineTo(X(x), Y(y1)); g.lineTo(X(x + w / 2), Y(y0)); g.fill(); if (b){ g.fillStyle = b; g.beginPath(); g.moveTo(X(x - w / 2), Y(y0)); g.lineTo(X(x), Y(y1)); g.lineTo(X(x - w * 0.12), Y(y0)); g.fill(); } }
+  function lancet(x, y0, h, w, col){ g.fillStyle = col; g.beginPath(); g.moveTo(X(x - w / 2), Y(y0)); g.lineTo(X(x - w / 2), Y(y0 + h - w)); g.quadraticCurveTo(X(x - w / 2), Y(y0 + h - w * 0.3), X(x), Y(y0 + h)); g.quadraticCurveTo(X(x + w / 2), Y(y0 + h - w * 0.3), X(x + w / 2), Y(y0 + h - w)); g.lineTo(X(x + w / 2), Y(y0)); g.fill(); }
+  function spire(x, w, y0, y1){ tri(x, w, y0, y1, '#2c2f45', '#4a4c66'); g.fillStyle = '#5c5a6e'; for (var i = 0; i < 9; i++){ var t = i / 9, y = y0 + (y1 - y0) * t, hw = w / 2 * (1 - t); [-1, 1].forEach(function(s){ g.beginPath(); g.arc(X(x + s * hw), Y(y), 0.035 * w * S0 * (1 - t * 0.5) + 1, 0, 7); g.fill(); }); } g.fillRect(X(x) - 1.2, Y(y1 + w * 0.35), 2.4, w * 0.4 * S0); g.fillRect(X(x - w * 0.10), Y(y1 + w * 0.22), w * 0.20 * S0, 2.4); }
+  function pinn(x, w, y0, y1){ box(x, w, y0, y0 + (y1 - y0) * 0.45, '#454860', '#6a6a80'); tri(x, w * 1.25, y0 + (y1 - y0) * 0.45, y1, '#34374e', '#5a5a72'); }
+  /* wings of the minster, flying buttresses */
+  [-1, 1].forEach(function(s){ box(s * 33, 26, 0, 24, '#33364d'); g.fillStyle = '#262940'; g.beginPath(); g.moveTo(X(s * 20), Y(35)); g.lineTo(X(s * 20), Y(24)); g.lineTo(X(s * 47), Y(24)); g.lineTo(X(s * 44), Y(33)); g.fill(); for (i = 0; i < 5; i++){ var x = s * (22.5 + i * 5.2); lancet(x + s * 2.4, 6, 14, 2.6, i % 2 ? '#e09a4a' : '#8a5a34'); pinn(x, 1.4, 0, 31); g.strokeStyle = '#55586f'; g.lineWidth = 5; g.beginPath(); g.arc(X(x - s * 2.6), Y(20), 5.4 * S0, s > 0 ? -1.5 : Math.PI, s > 0 ? 0 : Math.PI + 1.5); g.stroke(); } box(s * 33, 27, 24, 25, '#6a6a7c'); });
+  /* the shaft */
+  g.fillStyle = sh(20, '#7a7788', '#343750', '#54556a'); g.fillRect(X(-19.5), Y(80), 39 * S0, 80 * S0);
+  for (i = 0; i < 90; i++){ g.fillStyle = 'rgba(12,12,26,' + (0.05 + 0.13 * tHash(i, 211)) + ')'; g.fillRect(X(-19.5 + 39 * tHash(i, 212)), Y(80 * tHash(i, 213)), 2 + 5 * tHash(i, 214), 40 + 160 * tHash(i, 215)); }
+  for (k = 0; k < 3; k++) for (i = 0; i < 7; i++) lancet(-13.5 + i * 4.5, 3 + k * 10.4, 8.6, 2.4, (i * 3 + k) % 4 === 0 ? '#ffb95e' : (i + k) % 3 ? '#1c1f33' : '#a86a38'); [12.4, 22.8, 33.2].forEach(function(y){ box(0, 41, y, y + 0.9, '#8a8594'); });
+  /* the belfry over the face */
+  for (i = 0; i < 5; i++){ lancet(-12 + i * 6, 71.5, 8.6, 3.6, '#ffb454'); g.fillStyle = 'rgba(30,24,34,0.75)'; for (k = 0; k < 6; k++) g.fillRect(X(-13.8 + i * 6), Y(72.6 + k * 1.15), 3.6 * S0, 3); } box(0, 43, 80, 81.4, '#8d8896'); box(0, 42, 70, 71, '#77738a'); for (i = 0; i < 15; i++) box(-20.3 + i * 2.9, 1.5, 81.4, 83.4, '#6a687c');
+  /* corner turrets */
+  [-1, 1].forEach(function(s){ box(s * 20.2, 5.4, 0, 84, s < 0 ? '#6f6c7e' : '#3c3e55', s < 0 ? '#93899a' : '#55566c'); for (k = 0; k < 7; k++){ box(s * 20.2, 6.2, 10 + k * 11.6, 10.9 + k * 11.6, '#827d8d'); lancet(s * 20.2, 13 + k * 11.6, 6.6, 1.5, k > 4 ? '#ffb860' : '#1b1d30'); } spire(s * 20.2, 6.6, 84, 108); });
+  spire(0, 30, 83, 138); [-9.5, 9.5].forEach(function(x){ spire(x, 5, 82, 98); }); lancet(0, 85, 8, 3.2, '#ffc470'); tri(0, 8, 93, 98, '#77738a');
+  /* round the face: spandrels, a carved ring, numerals on a stone band */
+  var fy = CK_FACE[0], R = CK_FACE[1]; box(0, 36.5, fy - 18, fy + 18, '#4a4a60'); [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function(q){ g.strokeStyle = '#8d8794'; g.lineWidth = 3; g.beginPath(); g.arc(X(q[0] * 14.6), Y(fy + q[1] * 14.6), 2.2 * S0, 0, 7); g.stroke(); g.fillStyle = '#d08c40'; g.beginPath(); g.arc(X(q[0] * 14.6), Y(fy + q[1] * 14.6), 1.2 * S0, 0, 7); g.fill(); });
+  g.strokeStyle = '#3a3448'; g.lineWidth = 2.4 * S0; g.beginPath(); g.arc(X(0), Y(fy), (R + 0.6) * S0, 0, 7); g.stroke(); g.strokeStyle = '#c8954a'; g.lineWidth = 0.55 * S0; g.beginPath(); g.arc(X(0), Y(fy), (R + 1.1) * S0, 0, 7); g.stroke();
+  g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(X(0), Y(fy), R * S0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#1d1410'; g.strokeStyle = '#1d1410';
+  g.lineWidth = 0.38 * S0; [R - 0.5, R * 0.70, R * 0.30].forEach(function(r){ g.beginPath(); g.arc(X(0), Y(fy), r * S0, 0, 7); g.stroke(); });
+  for (i = 0; i < 60; i++){ g.save(); g.translate(X(0), Y(fy)); g.rotate(i * Math.PI / 30); g.fillRect(i % 5 ? -1 : -2.6, -R * S0, i % 5 ? 2 : 5.2, 1.3 * S0); g.restore(); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + Math.round(3.9 * S0) + 'px serif'; 'XII I II III IIII V VI VII VIII IX X XI'.split(' ').forEach(function(t, n){ g.save(); g.translate(X(0), Y(fy)); g.rotate(n * Math.PI / 6); g.fillText(t, 0, -R * 0.845 * S0); g.restore(); });
+  for (i = 0; i < 12; i++){ g.save(); g.translate(X(0), Y(fy)); g.rotate(i * Math.PI / 6); g.fillRect(-1.3, -R * 0.70 * S0, 2.6, R * 0.40 * S0); g.restore(); }
+  var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+function clockTowerMesh(){
+  var m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tT: { value: clockTowerSheet() }, uTime: tTime, uMin: tCk.uMin, uFl: tCk.uFl, uDust: { value: 0 }, cHaze: { value: new THREE.Color(TERRAIN[12].haze) } },
+    vertexShader: 'varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: ['uniform sampler2D tT; uniform float uTime, uMin, uFl, uDust; uniform vec3 cHaze; varying vec2 vP;',
+      'float hand(vec2 p, float a, float l, float w){ vec2 d = vec2(sin(a), cos(a)); float t = dot(p, d), n = abs(p.x * d.y - p.y * d.x); float hw = w * (t < 0.0 ? 0.8 : 1.0 - 0.72 * t / l + 1.1 * exp(-pow((t / l - 0.72) * 14.0, 2.0))); return (1.0 - smoothstep(hw - 0.10, hw + 0.10, n)) * step(-l * 0.22, t) * step(t, l); }',
+      'float cog(vec2 p, float r, float n, float a){ float d = length(p), t = atan(p.y, p.x) + a, e = r + 0.055 * r * clamp(sin(t * n) * 3.0, -1.0, 1.0), sp = step(0.30, abs(fract(t * 0.7958) - 0.5) * 2.0); return (1.0 - smoothstep(e - 0.12, e + 0.12, d)) * max(smoothstep(r * 0.72, r * 0.74, d), max(1.0 - smoothstep(r * 0.2, r * 0.22, d), 1.0 - sp)); }',
+      'void main(){ vec4 s = texture2D(tT, vec2(vP.x / 96.0 + 0.5, vP.y / 150.0)); vec2 q = vP - vec2(0.0, ' + CK_FACE[0].toFixed(1) + '); float d = length(q), R = ' + CK_FACE[1].toFixed(1) + '; vec3 c = s.rgb / max(s.a, 0.01); c *= 1.0 + 1.5 * uFl; float a = s.a;',
+      ' c = mix(c, c * vec3(1.55, 1.12, 0.75) + vec3(0.10, 0.05, 0.015), exp(-max(d - R, 0.0) * 0.11));',
+      ' if (d < R + 0.3) { float g = cog(q - vec2(-3.6, -2.4), 4.6, 18.0, uTime * 0.16) * 0.45; g = max(g, cog(q - vec2(4.4, 3.2), 3.6, 14.0, -uTime * 0.206) * 0.40); g = max(g, cog(q - vec2(3.4, -5.0), 2.5, 10.0, uTime * 0.29) * 0.36); vec3 f = mix(vec3(1.0, 0.90, 0.62), vec3(0.98, 0.62, 0.24), smoothstep(0.0, R, d)); f *= 1.0 - 0.75 * g; f = mix(f, c, a); float hm = -0.1047 * uMin; float hh = max(hand(q, hm, R * 0.86, 0.62), hand(q, hm / 12.0, R * 0.56, 0.95)); hh = max(hh, 1.0 - smoothstep(1.1, 1.3, d)); c = mix(f, vec3(0.075, 0.045, 0.040), hh); a = max(a, 1.0 - smoothstep(R, R + 0.3, d)); }',
+      ' float hz = max(max(exp(-vP.y * 0.055) * 0.92, 1.0 - smoothstep(12.0, 33.0, vP.y)), 0.10 + 0.34 * uDust); hz *= mix(0.45, 1.0, smoothstep(R - 1.0, R + 4.0, d)); gl_FragColor = vec4(mix(c, cHaze + vec3(0.3, 0.33, 0.42) * uFl, hz), a * smoothstep(0.0, 6.0, vP.y)); }'].join('\n') });
+  var g = new THREE.PlaneGeometry(96, 150); g.translate(0, 75, 0); var o = new THREE.Mesh(g, m); o.rotation.y = Math.PI; o.frustumCulled = false; o.renderOrder = 1; o.name = 'terrain-tower'; return o; }
+var tCkK = null;
+function ckReg(x, z, hx, hz, top, c){ c = new THREE.Color(c); tCk.boxes.push([x, z, hx, hz, c.r, c.g, c.b, top]); }
+/* a hooded figure in bronze, facing the square's entrance; s = height scale */
+function ckFigure(l, s, pose, c){
+  var pf = [[0.36, 0], [0.38, 0.05], [0.30, 0.40], [0.25, 0.80], [0.20, 1.08], [0.24, 1.32], [0.23, 1.44], [0.12, 1.55]].map(function(p){ return new THREE.Vector2(p[0], p[1]); }), rb = new THREE.LatheGeometry(pf, 24), p = rb.attributes.position, n, q = []; for (n = 0; n < p.count; n++){ var y = p.getY(n), an = Math.atan2(p.getZ(n), p.getX(n)), f = 1 + 0.13 * Math.sin(an * 9 + y * 2.2 + pose) * Math.max(0, 1.15 - y); p.setX(n, p.getX(n) * f); p.setZ(n, p.getZ(n) * f * 0.84); } rb.computeVertexNormals(); q.push([rb, c]);
+  var hd = new THREE.SphereGeometry(0.165, 16, 12); hd.scale(0.92, 1.25, 1.05); hd.translate(0, 1.68, 0.01); q.push([hd, c]); hd = new THREE.ConeGeometry(0.10, 0.22, 10); hd.rotateX(0.7); hd.translate(0, 1.88, 0.10); q.push([hd, c]); hd = new THREE.SphereGeometry(0.105, 12, 9); hd.scale(0.85, 1.2, 0.5); hd.translate(0, 1.66, -0.145); q.push([hd, 0x08090c]);
+  function arm(a, b, d){ q.push([limbGeo(a, b, 0.095, 0.10), c], [limbGeo(b, d, 0.12, 0.05), c]); }
+  if (pose === 0){ arm([0.22, 1.36, 0], [0.42, 1.60, -0.12], [0.34, 1.98, -0.16]); arm([-0.22, 1.36, 0], [-0.34, 1.08, -0.10], [-0.12, 1.02, -0.30]); /* an hourglass held up */ [2.02, 2.36].forEach(function(y){ var d = new THREE.CylinderGeometry(0.12, 0.12, 0.03, 12); d.translate(0.34, y, -0.16); q.push([d, 0xd0a050]); }); [[2.11, 0.10, 0.015], [2.27, 0.015, 0.10]].forEach(function(e){ var d = new THREE.CylinderGeometry(e[2], e[1], 0.16, 12); d.translate(0.34, e[0], -0.16); q.push([d, 0xf0d8a0]); }); }
+  else if (pose === 1){ arm([0.22, 1.36, 0], [0.38, 1.12, -0.12], [0.34, 1.20, -0.36]); arm([-0.22, 1.36, 0], [-0.36, 1.08, -0.08], [-0.05, 0.98, -0.32]); q.push([limbGeo([0.34, 0.02, -0.38], [0.34, 2.20, -0.34], 0.020, 0.020), c]); var bl = new THREE.TorusGeometry(0.62, 0.028, 5, 16, 1.5); bl.scale(1, 1, 0.5); bl.rotateZ(1.55); bl.translate(0.34, 1.56, -0.34); q.push([bl, 0xa8b0b8]); }
+  else { arm([0.22, 1.36, 0], [0.34, 1.06, -0.14], [0.10, 1.12, -0.32]); arm([-0.22, 1.36, 0], [-0.34, 1.06, -0.14], [-0.10, 1.12, -0.32]); q.push([slab(0.34, 0.42, 0.06, 0, 0.92, -0.36, 0.01), 0xb08a48]); }
+  q.push([slab(0.76, 0.05, 0.70, 0, -0.02, 0, 0.01), c]); q.forEach(function(e){ e[0].scale(s, s, s); l.push(e); }); }
+function clockParts(){
+  if (tCkK) return tCkK; var cfg = TERRAIN[12], K = { stone: terrainMaterial(cfg, 'stone'), gear: terrainMaterial(cfg, 'gear'), bronze: terrainMaterial(cfg, 'steel'), facade: terrainMaterial(cfg, 'facade'), lamp: new THREE.MeshBasicMaterial({ vertexColors: true }), plant: [], figure: [] }, i, l, k, n, L1 = 0xb4b0b2, L2 = 0x8c8a94, IR = 0x4a5160;
+  for (i = 0; i < 3; i++){ l = [[slab(1.16, 0.14, 2.30, 0, 0, 0, 0.03), L2], [slab(1.00, 0.36, 2.14, 0, 0.14, 0, 0.03), L1], [slab(1.16, 0.12, 2.30, 0, 0.50, 0, 0.04), L1], [slab(0.90, 0.03, 2.02, 0, 0.60, 0, 0), 0x3a3028]]; [-1, 1].forEach(function(s){ for (k = 0; k < 5; k++){ var tr = new THREE.TorusGeometry(0.115, 0.026, 5, 14); tr.rotateY(Math.PI / 2); tr.translate(s * 0.505, 0.32, -0.82 + k * 0.41); l.push([tr, L2]); } [-0.27, 0.27].forEach(function(x){ var tr = new THREE.TorusGeometry(0.115, 0.026, 5, 14); tr.translate(x, 0.32, s * 1.075); l.push([tr, L2]); }); [-1, 1].forEach(function(t){ var pn = new THREE.ConeGeometry(0.085, 0.24, 4); pn.translate(s * 0.49, 0.74, t * 1.06); l.push([pn, L1]); }); });
+    var RC = [0xb02030, 0xd8d0c8, 0x8a1830][i], rs = []; for (n = 0; n < 34; n++){ var fl = new THREE.IcosahedronGeometry(0.050 + 0.02 * tHash(n, 720), 0), fa = tHash(n, i + 700) * 6.28, fr = 0.38 * Math.sqrt(tHash(n, i + 705)); fl.translate(fr * Math.cos(fa), 0.90 + 0.13 * tHash(n, i + 710) - fr * 0.2, (n % 3 - 1) * 0.68 + fr * Math.sin(fa)); rs.push([fl, RC]); }
+    K.plant.push([carJoin(l), leafBalls(i + 81, [[0, 0.80, -0.68, 0.38], [0.02, 0.80, 0, 0.38], [0, 0.80, 0.68, 0.38], [-0.12, 0.70, 0.34, 0.27], [0.12, 0.70, -0.34, 0.27]], 15, 0.56), carJoin(rs)]); }
+  l = []; [-0.98, 0, 0.98].forEach(function(z){ l.push([slab(0.36, 0.12, 0.36, 0, 0, z, 0.02), L2], [slab(0.28, 0.74, 0.28, 0, 0.12, z, 0.02), L1], [slab(0.35, 0.07, 0.35, 0, 0.86, z, 0.02), L2]); var c = new THREE.ConeGeometry(0.20, 0.17, 4); c.rotateY(Math.PI / 4); c.translate(0, 1.0, z); l.push([c, L1]); }); K.barrier = carJoin(l);
+  l = [[slab(0.05, 0.05, 2.0, 0, 0.92, 0, 0), IR], [slab(0.05, 0.05, 2.0, 0, 0.16, 0, 0), IR], [slab(0.022, 0.62, 1.9, 0, 0.24, 0, 0), 0x2c313b]]; [-0.49, 0.49].forEach(function(z){ [0.27, 0.11].forEach(function(r){ var t = new THREE.TorusGeometry(r, 0.022, 4, 14); t.rotateY(Math.PI / 2); t.translate(0, 0.55, z); l.push([t, r > 0.2 ? 0xa8803c : IR]); }); for (k = 0; k < 12; k++){ var tk = slab(0.026, 0.16, 0.026, 0, 0.11, 0, 0); tk.rotateX(k * 0.5236); tk.translate(0, 0.55, z); l.push([tk, k % 3 ? IR : 0xa8803c]); } [-1, 1].forEach(function(s){ l.push([limbGeo([s * 0.03, 0.55, z], [s * 0.03, 0.78, z - 0.02], 0.013, 0.006), 0xd8b060], [limbGeo([s * 0.03, 0.55, z], [s * 0.03, 0.69, z + 0.05], 0.013, 0.008), 0xd8b060]); }); [-0.38, 0.38].forEach(function(o){ l.push([slab(0.03, 0.76, 0.03, 0, 0.18, z + o, 0), IR]); }); }); K.grille = carJoin(l);
+  l = [[slab(1.30, 0.20, 1.30, 0, 0, 0, 0.03), L2], [slab(1.14, 0.12, 1.14, 0, 0.20, 0, 0.04), L1], [slab(0.98, 0.78, 0.98, 0, 0.32, 0, 0.02), L1], [slab(1.12, 0.10, 1.12, 0, 1.10, 0, 0.03), L1], [slab(1.28, 0.15, 1.28, 0, 1.20, 0, 0.04), L2]]; for (k = 0; k < 4; k++) [-0.26, 0.26].forEach(function(x){ var sp = new THREE.Shape(); sp.moveTo(-0.17, 0); sp.lineTo(0.17, 0); sp.lineTo(0.17, 0.36); sp.quadraticCurveTo(0.15, 0.52, 0, 0.62); sp.quadraticCurveTo(-0.15, 0.52, -0.17, 0.36); var g = new THREE.ExtrudeGeometry(sp, { depth: 0.03, bevelEnabled: false }); g.translate(x, 0.40, 0.475); g.rotateY(k * Math.PI / 2); l.push([g, 0x6c6a74]); }); K.plinth = carJoin(l);
+  for (i = 0; i < 3; i++){ l = []; ckFigure(l, 0.92, i, 0x7c7466); var gg = carJoin(l); gg.translate(0, 1.36, 0); K.figure.push(gg); }
+  return (tCkK = K); }
+function ckPlanter(x, z){ var K = clockParts(), p = K.plant[alPick(x, z, 3)], r = new THREE.Mesh(p[2], K.gear); ckReg(x, z, 0.55, 1.12, 0.62, 0x6a6870); return terrainShape([new THREE.Mesh(p[0], K.stone), leafMesh(p[1]), r], x, z, facRec(0.58, 1.15, 'ctplanter', true, 1.05)); }
+function ckBarrier(x, z){ var K = clockParts(); ckReg(x, z, 0.14, 1.12, 0.92, 0x3c3e48); return terrainShape([new THREE.Mesh(K.barrier, K.stone), new THREE.Mesh(K.grille, K.gear)], x, z, facRec(0.3, 1.15, 'ctbarrier', true, 1.05)); }
+function ckPlinth(x, z){ var K = clockParts(); ckReg(x, z, 0.52, 0.52, 1.35, 0x6a6870); ckReg(x, z, 0.22, 0.20, 3.0, 0x2c2a28); return terrainShape([new THREE.Mesh(K.plinth, K.stone), new THREE.Mesh(K.figure[alPick(x, z, 3)], K.bronze)], x, z, facRec(0.65, 0.65, 'ctplinth', true, 1.35)); }
+function ckStatue(z){ var K = clockParts(), L1 = 0xb4b0b2, L2 = 0x8c8a94, l = [[slab(2.40, 0.26, 2.40, 0, 0, 0, 0.04), L2], [slab(2.10, 0.22, 2.10, 0, 0.26, 0, 0.04), L1], [slab(1.60, 1.86, 1.60, 0, 0.48, 0, 0.03), L1], [slab(1.84, 0.14, 1.84, 0, 2.32, 0, 0.04), L1], [slab(2.02, 0.20, 2.02, 0, 2.46, 0, 0.05), L2]], b = [], i; [-1, 1].forEach(function(s){ [-1, 1].forEach(function(t){ l.push([slab(0.26, 2.0, 0.26, s * 0.80, 0.44, t * 0.80, 0.03), L2]); }); });
+  [0, 1, 2, 3].forEach(function(k){ var t = new THREE.TorusGeometry(0.46, 0.05, 6, 28); t.translate(0, 1.42, 0.815); t.rotateY(k * Math.PI / 2); b.push([t, 0xc89a48]); for (i = 0; i < 12; i++){ var g = slab(0.04, 0.09, 0.03, 0, 0.32, 0, 0); g.rotateZ(i * 0.5236); g.translate(0, 1.42, 0.815); g.rotateY(k * Math.PI / 2); b.push([g, 0xc89a48]); } [[0.30, 0.10], [0.22, 0.02]].forEach(function(h){ var g = limbGeo([0, 0, 0], [h[1], h[0], 0], 0.024, 0.010); g.translate(0, 1.42, 0.83); g.rotateY(k * Math.PI / 2); b.push([g, 0xe0c080]); }); });
+  var f = []; ckFigure(f, 1.32, 0, 0x7c7466); f.forEach(function(e){ e[0].translate(0, 2.68, 0); b.push(e); }); ckReg(0, z, 0.95, 0.95, 2.6, 0x6a6870); ckReg(0, z, 0.35, 0.3, 5.0, 0x2c2a28); return terrainShape([new THREE.Mesh(carJoin(l), K.stone), new THREE.Mesh(carJoin(b), K.bronze)], 0, z, facRec(1.2, 1.2, 'ctstatue', false, 5.2)); }
+function ckBarricade(z){ // two armoured WATCH vans parked flank to flank, rear doors to the square
+  var K = clockParts(), l = [], e = [], BK = 0x3a4250, B2 = 0x232933, RD = 0xb4262a; [-1.40, 1.40].forEach(function(x, n){ function add(w, h, d, dx, y, dz, c, b){ l.push([slab(w, h, d, x + dx, y, dz, b || 0.02), c]); }
+    add(2.46, 1.34, 2.60, 0, 0.62, -0.42, BK, 0.07); add(2.40, 0.22, 3.30, 0, 0.42, -0.06, B2, 0.03); add(2.34, 0.62, 0.90, 0, 0.60, 1.26, BK, 0.08); add(2.20, 0.52, 0.55, 0, 1.18, 1.02, 0x1c222c, 0.06); add(2.50, 0.17, 2.62, 0, 1.18, -0.42, RD, 0.01); add(2.20, 0.06, 2.3, 0, 1.95, -0.42, B2, 0.02);
+    [-0.56, 0.56].forEach(function(o){ add(1.06, 1.18, 0.03, o, 0.70, -1.735, B2, 0.01); add(0.56, 0.32, 0.03, o, 1.36, -1.755, 0x10141c, 0.01); for (var i = 0; i < 4; i++) add(0.02, 0.32, 0.03, o - 0.21 + i * 0.14, 1.36, -1.77, BK, 0); add(0.05, 0.20, 0.05, o * 0.16, 1.02, -1.77, 0xa0a8b0, 0.01); add(0.17, 0.26, 0.04, o * 1.95, 0.72, -1.745, RD, 0.01); }); add(2.50, 0.17, 0.10, 0, 0.38, -1.70, B2, 0.03); [-1, 1].forEach(function(s){ [-1.10, 1.02].forEach(function(wz){ var t = new THREE.CylinderGeometry(0.37, 0.37, 0.24, 18); t.rotateZ(Math.PI / 2); t.translate(x + s * 1.06, 0.37, wz); l.push([t, 0x22262c]); t = new THREE.CylinderGeometry(0.20, 0.20, 0.25, 12); t.rotateZ(Math.PI / 2); t.translate(x + s * 1.06, 0.37, wz); l.push([t, 0x8a929c]); }); for (var i = 0; i < 5; i++) l.push([slab(0.02, 0.02, 0.02, 0, -5, 0, 0), BK]); });
+    add(1.30, 0.07, 0.26, 0, 2.01, 0.30, 0x20242c, 0.02); [-0.42, 0.42].forEach(function(o){ e.push([slab(0.42, 0.12, 0.20, x + o, 2.07, 0.30, 0.03), (o > 0) === (n > 0) ? 0xff4030 : 0xff7a5a]); }); [-1.09, 1.09].forEach(function(o){ e.push([slab(0.13, 0.10, 0.02, x + o, 0.80, -1.775, 0), 0xff3a24]); }); tCk.lights.push([x, 2.15, z + 0.3, 0.30, new THREE.Color(1.5, 0.16, 0.10)]); ckReg(x, z, 1.22, 1.70, 1.95, 0x24282f); });
+  var o = terrainShape([new THREE.Mesh(carJoin(l), K.gear), new THREE.Mesh(carJoin(e), K.lamp)], 0, z, facRec(2.75, 1.75, 'ctbarricade', false, 2.2)); var sg = new THREE.MeshLambertMaterial({ transparent: true, map: stCanvas(512, 96, function(g){ g.clearRect(0, 0, 512, 96); g.fillStyle = '#d8dce4'; g.font = '900 76px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('W A T C H', 256, 50); }) }); [-1.40, 1.40].forEach(function(x){ var q = stFace(sg, 1.3, 0.24, x, 1.005, z - 1.765, Math.PI); q.userData.span = [z - 2, z]; stageWorlds[12].group.add(q); }); return o; }
+function buildClockSquare(w, cfg){
+  var K = clockParts(), part = {}, halos = [], i, k, s, z, b; function add(kind, z0, g, c){ var q = Math.floor((z0 + 60) / 38), id = kind + q; (part[id] = part[id] || { kind: kind, z: q * 38 - 60, l: [] }).l.push([g, c]); }
+  var IR = 0x4a5160, L1 = 0xa8a4ac, L2 = 0x86848f, SL = 0x5a6078, SL2 = 0x474c62;
+  function quad(P, c, z0, kind){ var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([].concat(P[0], P[1], P[2], P[0], P[2], P[3]), 3)); g.computeVertexNormals(); add(kind || 'gear', z0, g, c); }
+  function cone(r, h, x, y, z0, c, n){ var g = new THREE.ConeGeometry(r, h, n || 4); if (!n) g.rotateY(Math.PI / 4); g.translate(x, y + h / 2, z0); add('stone', z0, g, c); }
+  /* gas lamps along both kerbs, where the rules drew them */
+  function lamp(x, z){ var g = new THREE.CylinderGeometry(0.05, 0.085, 2.9, 10); g.translate(x, 1.75, z); add('gear', z, g, IR); [[0.22, 0.26, 0.24, 0], [0.13, 0.20, 0.30, 0.24], [0.10, 0.10, 0.07, 1.5], [0.12, 0.05, 0.12, 3.16]].forEach(function(q){ g = new THREE.CylinderGeometry(q[0], q[1], q[2], 8); g.translate(x, q[3] + q[2] / 2, z); add('gear', z, g, IR); }); [-1, 1].forEach(function(t){ add('gear', z, limbGeo([x, 2.72, z], [x, 2.76, z + t * 0.34], 0.018, 0.018), IR); }); [0, 1, 2, 3, 4, 5].forEach(function(n){ var a = n * 1.0472; add('gear', z, limbGeo([x + 0.11 * Math.cos(a), 3.28, z + 0.11 * Math.sin(a)], [x + 0.21 * Math.cos(a), 3.80, z + 0.21 * Math.sin(a)], 0.013, 0.013), IR); }); g = new THREE.CylinderGeometry(0.185, 0.095, 0.50, 6); g.translate(x, 3.54, z); add('lamp', z, g, 0xfff0c4); g = new THREE.ConeGeometry(0.30, 0.26, 6); g.translate(x, 3.93, z); add('gear', z, g, IR); g = new THREE.ConeGeometry(0.045, 0.22, 6); g.translate(x, 4.14, z); add('gear', z, g, IR); halos.push([x, 3.55, z, 0xe8c890, 2.9]); tCk.lamps.push([x - (x > 0 ? 0.3 : -0.3), 3.5, z - 0.2, new THREE.Color(1.70, 1.22, 0.70)]); tCk.lights.push([x, 3.55, z, 0.24, new THREE.Color(1.05, 0.78, 0.46)]); }
+  [-1, 1].forEach(function(s){ for (z = 8; z <= 200; z += 16) lamp(s * 8.9, z); });
+  /* the iron fence: spears, stone piers with finials */
+  [-1, 1].forEach(function(s){ for (z = -6; z < 206; z += 8){ add('stone', z, slab(0.44, 1.62, 0.44, s * 9.6, 0, z, 0.03), L1); add('stone', z, slab(0.58, 0.14, 0.58, s * 9.6, 1.62, z, 0.03), L2); cone(0.30, 0.46, s * 9.6, 1.76, z, L1); add('stone', z, slab(0.26, 0.20, 7.6, s * 9.6, 0, z + 4, 0.02), L2); [0.42, 1.36].forEach(function(y){ add('gear', z, slab(0.045, 0.05, 7.6, s * 9.6, y, z + 4, 0), IR); }); for (i = 0; i < 24; i++){ var pz = z + 0.52 + i * 0.303; add('gear', z, slab(0.024, 1.36, 0.024, s * 9.6, 0.2, pz, 0), IR); if (i % 2 === 0){ var sp = new THREE.ConeGeometry(0.045, 0.17, 4); sp.translate(s * 9.6, 1.64, pz); add('gear', z, sp, IR); } } } });
+  /* the houses: 19 m plots, buttresses, gargoyles, steep slate, gables */
+  [0, 1].forEach(function(sd){ s = sd ? 1 : -1; for (k = 0; k <= 11; k++){
+    var z0 = -12.1 + 19 * k, h = ckHeight(k, sd), zc = z0 + 9.1, x0 = CK_X; if (z0 > 212) break;
+    var bx = new THREE.Mesh(new THREE.BoxGeometry(6, h, 18.2), K.facade); bx.position.set(s * (x0 + 3), h / 2, zc); bx.castShadow = bx.receiveShadow = true; bx.userData.span = [z0, z0 + 18.2]; w.group.add(bx);
+    add('stone', zc, slab(0.30, 0.55, 18.2, s * x0, 0, zc, 0.04), L2); add('stone', zc, slab(0.40, 0.24, 18.2, s * x0, 4.66, zc, 0.04), L1); add('stone', zc, slab(0.72, 0.30, 18.4, s * (x0 - 0.06), h - 0.62, zc, 0.04), L1); add('stone', zc, slab(0.26, 0.12, 18.4, s * (x0 - 0.26), h + 0.66, zc, 0.02), L1); for (i = 0; i < 26; i++){ add('stone', zc, slab(0.24, 0.30, 0.26, s * (x0 - 0.22), h - 0.92, z0 + 0.35 + i * 0.70, 0), L2); if (i % 2) add('stone', zc, slab(0.20, 0.98, 0.16, s * (x0 - 0.26), h - 0.32, z0 + 0.35 + i * 0.70, 0), L1); }
+    for (b = 0; b <= 5; b++){ var bz = Math.min(z0 + 17.9, Math.max(z0 + 0.3, z0 + 3.64 * b)); add('stone', zc, slab(0.86, 4.6, 0.56, s * (x0 - 0.20), 0, bz, 0.05), L1); add('stone', zc, slab(0.98, 0.30, 0.68, s * (x0 - 0.20), 0, bz, 0.04), L2); add('stone', zc, slab(0.60, h - 5.0, 0.46, s * (x0 - 0.10), 4.5, bz, 0), L1); add('stone', zc, slab(0.72, 0.16, 0.60, s * (x0 - 0.10), 4.54, bz, 0), L2); add('stone', zc, slab(0.50, 1.7, 0.50, s * (x0 - 0.20), h - 0.4, bz, 0), L1); cone(0.40, 1.5, s * (x0 - 0.20), h + 1.3, bz, L2);
+      if (b % 2 === 1){ var gx = x0 - 0.45; add('stone', zc, limbGeo([s * gx, h - 0.9, bz], [s * (gx - 1.05), h - 0.62, bz], 0.16, 0.11), L2); var hd = new THREE.SphereGeometry(0.17, 8, 6); hd.scale(1.35, 0.9, 0.9); hd.translate(s * (gx - 1.16), h - 0.58, bz); add('stone', zc, hd, L2); [-1, 1].forEach(function(t){ quad([[s * (gx - 0.25), h - 0.72, bz + t * 0.1], [s * (gx - 0.75), h - 0.62, bz + t * 0.1], [s * (gx - 0.45), h - 0.05, bz + t * 0.55], [s * (gx - 0.15), h - 0.25, bz + t * 0.45]], 0x6e6c78, zc, 'stone'); quad([[s * (gx - 0.15), h - 0.25, bz + t * 0.45], [s * (gx - 0.45), h - 0.05, bz + t * 0.55], [s * (gx - 0.75), h - 0.62, bz + t * 0.1], [s * (gx - 0.25), h - 0.72, bz + t * 0.1]], 0x6e6c78, zc, 'stone'); }); } }
+    var A = [s * (x0 + 0.1), h, z0 - 0.1], B = [s * (x0 + 0.1), h, z0 + 18.3], C = [s * (x0 + 3.4), h + 5.2, z0 + 18.3], D = [s * (x0 + 3.4), h + 5.2, z0 - 0.1]; quad(s > 0 ? [A, B, C, D] : [B, A, D, C], SL, zc); var E1 = [s * (x0 + 6), h, z0 - 0.1]; quad(s > 0 ? [A, D, E1, A] : [A, E1, D, A], SL2, zc); add('gear', zc, slab(0.16, 0.34, 18.4, s * (x0 + 3.4), h + 5.1, zc, 0.02), IR);
+    [1, 3].forEach(function(b){ var bz = z0 + 3.64 * (b + 0.5), G = [[-1.5, 0], [1.5, 0], [0, 3.6]]; var g = new THREE.BufferGeometry(), a = [s * (x0 - 0.05), h - 0.3, bz - 1.45], c = [s * (x0 - 0.05), h - 0.3, bz + 1.45], t = [s * (x0 - 0.05), h + 3.5, bz], r = [s * (x0 + 2.5), h + 3.5, bz]; quad(s > 0 ? [a, c, t, a] : [c, a, t, c], L1, zc, 'stone'); quad(s > 0 ? [a, t, r, a] : [t, a, r, t], SL2, zc); quad(s > 0 ? [t, c, r, t] : [c, t, r, c], SL, zc); [-1, 1].forEach(function(q){ add('stone', zc, limbGeo([s * (x0 - 0.12), h - 0.2, bz + q * 1.5], [s * (x0 - 0.12), h + 3.62, bz], 0.13, 0.11), L2); }); cone(0.17, 0.8, s * (x0 - 0.12), h + 3.55, bz, L2); var ro = new THREE.TorusGeometry(0.46, 0.07, 6, 20); ro.rotateY(Math.PI / 2); ro.translate(s * (x0 - 0.09), h + 1.0, bz); add('stone', zc, ro, L2); if ((k + b + sd) % 2){ ro = new THREE.CircleGeometry(0.42, 18); ro.rotateY(-s * Math.PI / 2); ro.translate(s * (x0 - 0.08), h + 1.0, bz); add('lamp', zc, ro, 0xc87a3a); } });
+  } });
+  /* the close's gate at the far end: three arches, two turrets, the tower beyond */
+  z = 222; var sp = new THREE.Shape(); sp.moveTo(-10.4, 0); sp.lineTo(-10.4, 6.2); sp.lineTo(-3.1, 6.2); sp.lineTo(0, 9.4); sp.lineTo(3.1, 6.2); sp.lineTo(10.4, 6.2); sp.lineTo(10.4, 0); [[0, 2.1, 3.4], [-5.9, 1.45, 2.4], [5.9, 1.45, 2.4]].forEach(function(q){ var x = q[0], a = q[1], y = q[2], h = new THREE.Path(); h.moveTo(x - a, 0.02); h.lineTo(x + a, 0.02); h.lineTo(x + a, y); h.quadraticCurveTo(x + a * 0.92, y + a * 1.05, x, y + a * 1.65); h.quadraticCurveTo(x - a * 0.92, y + a * 1.05, x - a, y); h.lineTo(x - a, 0.02); sp.holes.push(h);
+    for (i = 0; i <= 12; i++){ var t = i / 12, ang = t * 2 - 1, px = x + ang * a, py = y + a * 1.65 * Math.pow(1 - Math.pow(Math.abs(ang), 1.7), 0.62); if (i){ add('stone', z, limbGeo([lx, ly, z - 1.02], [px, py, z - 1.02], 0.17, 0.17), L2); } var lx = px, ly = py; } [-1, 1].forEach(function(e){ add('stone', z, limbGeo([x + e * (a + 0.02), 0, z - 1.02], [x + e * (a + 0.02), y, z - 1.02], 0.17, 0.17), L2); }); var nb = Math.round(a * 7); for (i = 0; i <= nb; i++){ var bx1 = x - a + 2 * a * i / nb, bh = y + a * 1.65 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs((bx1 - x) / a), 1.7)), 0.62); add('gear', z, slab(0.05, bh * 0.8, 0.05, bx1, 0, z, 0), IR); } [0.5, y * 0.7].forEach(function(yy){ add('gear', z, slab(2 * a, 0.08, 0.06, x, yy, z, 0), IR); }); });
+  var gw = new THREE.ExtrudeGeometry(sp, { depth: 1.6, bevelEnabled: false }); gw.translate(0, 0, z - 0.9); add('stone', z, gw, L1); [-1, 1].forEach(function(e){ add('stone', z, limbGeo([e * 3.3, 6.1, z - 0.95], [0, 9.6, z - 0.95], 0.17, 0.15), L2); [3.35, 8.6].forEach(function(x, n){ add('stone', z, slab(n ? 1.8 : 0.8, n ? 10.0 : 7.2, n ? 1.9 : 1.2, e * x, 0, z - 0.5, 0.08), L1); add('stone', z, slab(n ? 2.1 : 1.0, 0.26, n ? 2.2 : 1.4, e * x, n ? 10.0 : 7.2, z - 0.5, 0.05), L2); cone(n ? 1.45 : 0.62, n ? 5.4 : 2.2, e * x, n ? 10.26 : 7.46, z - 0.5, SL); }); add('stone', z, slab(6.6, 0.3, 1.9, e * 6.6, 6.1, z - 0.1, 0.04), L2); add('lamp', z, slab(0.34, 1.7, 0.04, e * 8.6, 5.2, z - 1.47, 0), 0xd08a42); for (i = 0; i < 3; i++) add('stone', z, slab(21, 0.16, 0.6 * (3 - i), 0, i * 0.16, z - 1.3 - 0.3 * (3 - i), 0.02), L2); }); cone(0.24, 1.3, 0, 9.5, z - 0.95, L2); var ro2 = new THREE.TorusGeometry(0.5, 0.09, 6, 22); ro2.translate(0, 7.75, z - 0.96); add('stone', z, ro2, L2);
+  Object.keys(part).forEach(function(id){ var t = part[id], m = new THREE.Mesh(carJoin(t.l), K[t.kind]), lit = t.kind === 'lamp'; m.castShadow = m.receiveShadow = !lit; m.name = 'terrain-clock'; m.userData.span = [t.z - 8, t.z + 48]; w.group.add(m); });
+  halos.forEach(function(q){ var m = new THREE.Sprite(glowFog(new THREE.SpriteMaterial({ map: carParts().glow.map, color: q[3], transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }))); m.scale.set(q[4], q[4], 1); m.position.set(q[0], q[1], q[2]); m.userData.span = [q[2] - 1, q[2] + 1]; w.group.add(m); });
+  w.beacon = []; [-1.82, -0.98, 0.98, 1.82].forEach(function(x, n){ var m = new THREE.Sprite(glowFog(new THREE.SpriteMaterial({ map: carParts().glow.map, color: 0xff3020, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }))); m.scale.set(2.6, 2.6, 1); m.position.set(x, 2.14, 107.05); m.userData.span = [106, 108]; w.group.add(m); w.beacon.push(m); });
+  w.obstacles.forEach(function(o){ if (o.kind === 'car'){ var q = Math.abs(Math.sin(o.rot || 0)) > 0.7; ckReg(o.cx, o.cz, (q ? o.hz : o.hx) * 0.92, (q ? o.hx : o.hz) * 0.96, q ? 2.4 : 1.35, 0x2c323c); } });
+  w.tower = clockTowerMesh(); w.group.add(w.tower); w.towerGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: carParts().glow.map, color: 0xd88a3c, transparent: true, opacity: 0.42, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); w.towerGlow.renderOrder = 2; w.towerGlow.frustumCulled = false; w.group.add(w.towerGlow);
+  w.mistv = []; for (i = 0; i < 12; i++){ var ms = new THREE.Sprite(new THREE.SpriteMaterial({ map: portPuff(), color: 0x7a7c98, transparent: true, depthWrite: false, opacity: 0 })); ms.renderOrder = 3; w.group.add(ms); w.mistv.push(ms); }
+}
+function clockFrame(w){
+  var pz = S.pz + 4, i, t = tTime.value, l = tCk.lights.filter(function(q){ return q[2] > S.pz - 9 && q[2] < S.pz + 64; }).map(function(q){ return [Math.abs(q[2] - pz), q]; }).sort(function(a, b){ return a[0] - b[0]; }), end = l.length > CITY_N ? l[CITY_N][0] : 80;
+  for (i = 0; i < CITY_N; i++){ var e = l[i], v = tCk.uL.value[i], c = tCk.uC.value[i]; if (!e){ v.set(0, -50, 0, 1); c.set(0, 0, 0); continue; } var k = Math.max(0, Math.min(1, (end - e[0]) / 8)); v.set(e[1][0], e[1][1], e[1][2], e[1][3]); if (e[1][3] > 0.29) k *= 0.55 + 0.45 * Math.sin(t * 3.2 + e[1][0]); c.set(e[1][4].r * k, e[1][4].g * k, e[1][4].b * k); }
+  l = tCk.lamps.map(function(q){ return [Math.abs(q[2] - S.pz - 11), q]; }).sort(function(a, b){ return a[0] - b[0]; }); end = l[CK_NP][0];
+  for (i = 0; i < CK_NP; i++){ var h = l[i][1], kk = Math.max(0, Math.min(1, (end - l[i][0]) / 6)); tCk.uP.value[i].set(h[0], h[1], h[2]); tCk.uPC.value[i].set(h[3].r * kk, h[3].g * kk, h[3].b * kk); }
+  l = tCk.boxes.map(function(q){ return [Math.abs(q[1] - S.pz - 9) + Math.abs(q[0] - S.px) * 0.35, q]; }).sort(function(a, b){ return a[0] - b[0]; });
+  for (i = 0; i < CK_NB; i++){ var b = l[i][1]; tCk.uB.value[i].set(b[0], b[1], b[2], b[3]); tCk.uBC.value[i].set(b[4], b[5], b[6], b[7]); }
+  /* distant lightning: one soft swell every 11 s or so, stronger in the squall, never a strobe */
+  var n = Math.floor(t / 11), p = t - n * 11 - 1.5 - 6 * tHash(n, 881); tCk.uFl.value = p > 0 && p < 1.4 ? Math.min(1, p / 0.10) * Math.exp(-p * 2.8) * (0.30 + 0.45 * W.intensity) * (tHash(n, 882) < 0.8 ? 1 : 0) : 0;
+  var pr = Math.max(0, Math.min(1, S.pz / 200)); tCk.uMin.value = 8 * (1 - pr) + 0.4 * pr;
+  var f = 150 / (CK_FACE[2] - camera.position.z), cx = camera.position.x, cy = camera.position.y, zz = camera.position.z + 150; w.tower.position.set(cx - cx * f, cy - cy * f, zz); w.tower.scale.setScalar(f); w.tower.material.uniforms.uDust.value = W.intensity; w.towerGlow.position.set(cx - cx * f, cy + (CK_FACE[0] - cy) * f, zz - 1); w.towerGlow.scale.setScalar(98 * f); w.towerGlow.material.opacity = 0.50 - 0.14 * W.intensity;
+  w.beacon.forEach(function(m, n){ m.material.opacity = 0.18 + 0.72 * Math.max(0, Math.sin(t * 3.2 + (n % 2) * 3.14)); });
+  w.mistv.forEach(function(m, n){ var a = tHash(n, 71), x = -13 + ((t * (0.35 + 0.4 * a) + n * 7.3) % 26), z = S.pz + 12 + ((n * 5.3 - S.pz + 1e4) % 60), s = 7 + 6 * tHash(n, 72); m.position.set(x, 0.7, z); m.scale.set(s * 1.7, s * 0.26, 1); m.material.opacity = 0.20 * Math.min(1, (13 - Math.abs(x)) / 5) * Math.min(1, (z - S.pz - 11) / 8); });
+}
 /* ===== v1.35: ACTORS IN THE LIGHT OF THE STAGE =====
    Every figure (Rei in all outfits, the escort, companions, enemies) is a
    flat picture. One shared material hook gives the picture the stage's
@@ -3720,7 +3920,7 @@ function actGround(kind){
 }
 var actors = [];
 function actorOf(sprite){ if (!sprite.userData.act){ actorLight(sprite.material); actors.push(sprite.userData.act = { sprite: sprite, shadow: actGround('shadow'), mirror: null, seen: 0 }); } return sprite.userData.act; }
-var ACT_WET = { station: 0.42, plaza: 0.32, alley: 0.45, city: 0.55, port: 0.50, bridge: 0.55 }, actTick = 0, actAt = -1;
+var ACT_WET = { station: 0.42, clock: 0.45, plaza: 0.32, alley: 0.45, city: 0.55, port: 0.50, bridge: 0.55 }, actTick = 0, actAt = -1;
 function actorPut(sprite, x, z, ground, roof){ // roof: standing on something the slope does not describe
   var A = actorOf(sprite), m = sprite.material, op = m.opacity * Math.max(0, Math.cos(Math.min(1.5, Math.abs(m.rotation) * 1.15))); A.seen = actTick;
   if (!m.map || !m.map.image){ A.seen = 0; return; }
@@ -3743,7 +3943,7 @@ function actorFrame(w, cfg){
   var on = !!(cfg && cfg.shadow && sun.shadow.map); tAct.uShOn.value = on ? 1 : 0; tAct.tSh.value = on ? sun.shadow.map.texture : null; if (on) tAct.uShM.value.copy(sun.shadow.matrix);
   var lp = [], i;
   if (cfg && cfg.style === 'city') for (i = 0; i < ACT_N; i++){ var k = Math.floor((S.pz - 2) / 21) + i; lp.push([(((k % 2) + 2) % 2 ? 7.9 : -7.9), 5.4, 2 + 21 * k, 1.15, 0.80, 0.42]); }
-  else if (cfg && (cfg.style === 'port' || cfg.style === 'alley')) lp = (cfg.style === 'port' ? tPort : tAl).lamps.map(function(q){ var g = cfg.style === 'alley' ? 1.15 : 0.75; return [q[0], q[1], q[2], q[3].r * g, q[3].g * g, q[3].b * g]; }).sort(function(a, b){ return Math.abs(a[2] - S.pz - 5) - Math.abs(b[2] - S.pz - 5); });
+  else if (cfg && (cfg.style === 'port' || cfg.style === 'alley' || cfg.style === 'clock')) lp = (cfg.style === 'port' ? tPort : cfg.style === 'clock' ? tCk : tAl).lamps.map(function(q){ var g = cfg.style === 'port' ? 0.75 : 1.15; return [q[0], q[1], q[2], q[3].r * g, q[3].g * g, q[3].b * g]; }).sort(function(a, b){ return Math.abs(a[2] - S.pz - 5) - Math.abs(b[2] - S.pz - 5); });
   for (i = 0; i < ACT_N; i++){ var q = lp[i]; tAct.uLp.value[i].set(q ? q[0] : 0, q ? q[1] : -99, q ? q[2] : 0); tAct.uLc.value[i].set(q ? q[3] : 0, q ? q[4] : 0, q ? q[5] : 0); }
   if (playerSprite.visible) actorPut(playerSprite, S.px, S.pz, groundY(S.pz));
   if (secondSprite && secondSprite.visible) actorPut(secondSprite, secondSprite.position.x, secondSprite.position.z, groundY(secondSprite.position.z));
@@ -5258,210 +5458,20 @@ function makeGateBarrier(z){
      Rei AND SECOND.
    Everything is built into stageWorlds[12] (group hidden at the
    end); the globals are then pointed back at stage 1. */
-var ctStoneMat = new THREE.MeshLambertMaterial({color: 0x8f96a3});
-var ctStoneDarkMat = new THREE.MeshLambertMaterial({color: 0x565d68});
-var ctIronMat = new THREE.MeshLambertMaterial({color: 0x232830});
-var ctLeafMat = new THREE.MeshLambertMaterial({color: 0x2c4426});
-var ctSoilMat = new THREE.MeshLambertMaterial({color: 0x2a2118});
-var ctLampMat = new THREE.MeshBasicMaterial({color: 0xffd98a});
-var ctGroundTex = (function(){
-  var c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  var g = c.getContext('2d');
-  g.fillStyle = '#3d434e'; g.fillRect(0, 0, 256, 256);
-  for (var i = 0; i < 1600; i++){
-    g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.05) + ')';
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.08) + ')';
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-  }
-  g.strokeStyle = 'rgba(16,18,24,0.65)'; g.lineWidth = 2;
-  for (var k = 0; k <= 2; k++){
-    g.beginPath(); g.moveTo(0, k * 128); g.lineTo(256, k * 128); g.stroke();
-    g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128, 256); g.stroke();
-  }
-  var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(4, 44); return t;
-})();
-var ctGroundMat = new THREE.MeshLambertMaterial({map: ctGroundTex});
-/* a stone planter with dark shrubs — low cover (top 1.05) */
-function makeCtPlanter(x, z){
-  var g = new THREE.Group();
-  var rim = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.62, 2.3), ctStoneMat);
-  rim.position.y = 0.31; g.add(rim);
-  var soil = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.1, 2.1), ctSoilMat);
-  soil.position.y = 0.64; g.add(soil);
-  [-0.65, 0, 0.65].forEach(function(lz){
-    var bush = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), ctLeafMat);
-    bush.position.set(0, 0.92, lz); bush.scale.y = 0.8; g.add(bush);
-  });
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.75, 1.35, 0.30); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.58, hz:1.15, rot:0, kind:'ctplanter', type:'ctplanter',
-           cover:true, top:1.05, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* an iron-and-stone plaza barrier — low cover (top 1.05) */
-function makeCtBarrier(x, z){
-  var g = new THREE.Group();
-  [-0.95, 0, 0.95].forEach(function(lz){
-    var post = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.9, 0.34), ctStoneDarkMat);
-    post.position.set(0, 0.45, lz); g.add(post);
-  });
-  var panel = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.55, 2.3), ctIronMat);
-  panel.position.y = 0.62; g.add(panel);
-  var rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.09, 2.35), ctIronMat);
-  rail.position.y = 1.03; g.add(rail);
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.5, 1.3, 0.28); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.3, hz:1.15, rot:0, kind:'ctbarrier', type:'ctbarrier',
-           cover:true, top:1.05, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* a statue plinth — mid cover (top 1.35); the statue above is scenery */
-function makeCtPlinth(x, z){
-  var g = new THREE.Group();
-  var base = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.22, 1.45), ctStoneDarkMat);
-  base.position.y = 0.11; g.add(base);
-  var block = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), ctStoneMat);
-  block.position.y = 0.79; g.add(block);
-  var cap = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.14, 1.35), ctStoneDarkMat);
-  cap.position.y = 1.42; g.add(cap);
-  var robe = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.34, 1.05, 8), ctIronMat);
-  robe.position.y = 2.02; g.add(robe);
-  var head = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 7), ctIronMat);
-  head.position.y = 2.71; g.add(head);
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.85, 0.85, 0.30); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.65, hz:0.65, rot:0, kind:'ctplinth', type:'ctplinth',
-           cover:true, top:1.35, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* centre blocker 1: the plaza statue on a tall plinth (NOT a cover) */
-function makeCtStatue(z){
-  var g = new THREE.Group();
-  var base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.5, 2.4), ctStoneDarkMat);
-  base.position.y = 0.25; g.add(base);
-  var block = new THREE.Mesh(new THREE.BoxGeometry(1.7, 2.2, 1.7), ctStoneMat);
-  block.position.y = 1.6; g.add(block);
-  var cap = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.25, 2.0), ctStoneDarkMat);
-  cap.position.y = 2.82; g.add(cap);
-  var robe = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.58, 1.8, 9), ctIronMat);
-  robe.position.y = 3.85; g.add(robe);
-  var head = new THREE.Mesh(new THREE.SphereGeometry(0.29, 9, 8), ctIronMat);
-  head.position.y = 5.0; g.add(head);
-  var arm = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 0.2), ctIronMat);
-  arm.position.set(0.55, 4.3, 0); arm.rotation.z = -0.7; g.add(arm);
-  g.position.set(0, 0, z); worldAdd(g);
-  var sh = blobShadow(1.5, 1.5, 0.32); sh.position.set(0, 0.02, z); worldAdd(sh);
-  var o = {cx:0, cz:z, hx:1.2, hz:1.2, rot:0, kind:'ctstatue', type:'ctstatue',
-           cover:false, top:5.2, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:0, cz:z, rot:0}};
-  obstacles.push(o);
-  return o;
-}
-/* centre blocker 2: a barricade of two WATCH vans side by side (NOT a cover) */
-function makeCtBarricade(z){
-  var g = new THREE.Group();
-  [-1.45, 1.45].forEach(function(lx){
-    var body = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.9, 3.4), ctStoneDarkMat);
-    body.position.set(lx, 1.25, 0); g.add(body);
-    var cab = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.85, 1.1), ctIronMat);
-    cab.position.set(lx, 0.72, 2.1); g.add(cab);
-    var stripe = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.3, 3.44), new THREE.MeshBasicMaterial({color: 0xb02020}));
-    stripe.position.set(lx, 1.55, 0); g.add(stripe);
-    [-1.1, 1.1].forEach(function(wz){
-      [-1.05, 1.05].forEach(function(wx){
-        var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.18, 10), ctIronMat);
-        wheel.rotation.z = Math.PI / 2; wheel.position.set(lx + wx, 0.36, wz); g.add(wheel);
-      });
-    });
-  });
-  g.position.set(0, 0, z); worldAdd(g);
-  var sh = blobShadow(3.0, 2.0, 0.32); sh.position.set(0, 0.02, z); worldAdd(sh);
-  var o = {cx:0, cz:z, hx:2.75, hz:1.75, rot:0, kind:'ctbarricade', type:'ctbarricade',
-           cover:false, top:2.2, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:0, cz:z, rot:0}};
-  obstacles.push(o);
-  return o;
-}
-/* a plaza lamp (scenery only): iron post + glowing head */
-function ctLamp(x, z){
-  var g = new THREE.Group();
-  var post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.4, 7), ctIronMat);
-  post.position.y = 1.7; g.add(post);
-  var head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 9, 8), ctLampMat);
-  head.position.y = 3.55; g.add(head);
-  var cap = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.25, 8), ctIronMat);
-  cap.position.y = 3.82; g.add(cap);
-  g.position.set(x, 0, z); worldAdd(g);
-}
 (function buildClockTower(){
   var w = stageWorlds[12];
   buildGroup = w.group; pathIdx = 12;
   obstacles = w.obstacles; covers = w.covers; enemies = w.enemies;
-  /* dark stone plaza paving */
-  var ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 300), ctGroundMat);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, 82); worldAdd(ground);
-  /* iron fences at |x| = 9.6 (outside the player clamp 8.55) */
-  [-1, 1].forEach(function(sd){
-    for (var fz = -6; fz <= 206; fz += 4){
-      var post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 1.5, 0.09), ctIronMat);
-      post.position.set(sd * 9.6, 0.75, fz); worldAdd(post);
-    }
-    [0.45, 1.35].forEach(function(ry){
-      var rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, 214), ctIronMat);
-      rail.position.set(sd * 9.6, ry, 100); worldAdd(rail);
-    });
-  });
-  /* dark building silhouettes beyond the fences */
-  [-1, 1].forEach(function(sd){
-    for (var bz = -12; bz <= 216; bz += 19){
-      var bh = 11 + ((bz * 3 + (sd > 0 ? 5 : 11)) % 4) * 1.8;
-      var bld = new THREE.Mesh(new THREE.BoxGeometry(5.4, bh, 18.2), ctStoneDarkMat);
-      bld.position.set(sd * 13.2, bh / 2, bz + 9); worldAdd(bld);
-    }
-  });
-  /* plaza lamps along both kerbs */
-  [-1, 1].forEach(function(sd){
-    for (var lz = 8; lz <= 200; lz += 16) ctLamp(sd * 8.9, lz);
-  });
-  /* THE LANDMARK: the doomsday clock tower past the goal (z = 224).
-     The lit face is fog:false so it reads the whole way up the
-     plaza; the hands stand a few minutes before midnight. */
-  var tower = new THREE.Mesh(new THREE.BoxGeometry(11, 40, 11), ctStoneDarkMat);
-  tower.position.set(0, 20, 224); worldAdd(tower);
-  var towerTrim = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.2, 11.6), ctStoneMat);
-  towerTrim.position.set(0, 34.5, 224); worldAdd(towerTrim);
-  var spireBase = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3, 7.5), ctStoneMat);
-  spireBase.position.set(0, 41.5, 224); worldAdd(spireBase);
-  var spire = new THREE.Mesh(new THREE.ConeGeometry(4.6, 9, 4), ctIronMat);
-  spire.position.set(0, 47.5, 224); spire.rotation.y = Math.PI / 4; worldAdd(spire);
-  var faceMat = new THREE.MeshBasicMaterial({color: 0xffe9b0, fog: false});
-  var face = new THREE.Mesh(new THREE.CircleGeometry(3.6, 28), faceMat);
-  face.position.set(0, 30, 218.44); face.rotation.y = Math.PI; worldAdd(face);
-  var rim = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.22, 8, 28), ctIronMat);
-  rim.position.set(0, 30, 218.42); worldAdd(rim);
-  var handMat = new THREE.MeshBasicMaterial({color: 0x1a1408, fog: false});
-  var hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.1, 0.06), handMat);
-  hourHand.position.set(-0.28, 30.85, 218.38); hourHand.rotation.z = 0.26; worldAdd(hourHand); // hour hand just before XII
-  var minHand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 3.1, 0.06), handMat);
-  minHand.position.set(0.42, 31.35, 218.38); minHand.rotation.z = -0.27; worldAdd(minHand); // minute hand at ~57 min
-  var hub = new THREE.Mesh(new THREE.CircleGeometry(0.32, 12), handMat);
-  hub.position.set(0, 30, 218.37); hub.rotation.y = Math.PI; worldAdd(hub);
+  /* v1.41: paving, fence, houses, lamps, gate, tower and sky come from TERRAIN[12] */
   /* cover chains: 9.5 m rhythm, 21 per lane (the stage 9 skeleton).
      7-slot pattern [planter, barrier, planter, car, barrier, plinth,
      barrier] -> per chain 6 planters / 9 barriers / 3 cars / 3 plinths. */
   var ctPattern = ['planter', 'barrier', 'planter', 'car', 'barrier', 'plinth', 'barrier'];
   var ctCarColors = [0x39445c, 0x232830, 0x5a2e2e, 0x2f4f4a, 0x4a4238, 0x31404f];
   function ctCover(kind, x, z, k){
-    if (kind === 'planter') makeCtPlanter(x, z);
-    else if (kind === 'barrier') makeCtBarrier(x, z);
-    else if (kind === 'plinth') makeCtPlinth(x, z);
+    if (kind === 'planter') ckPlanter(x, z);
+    else if (kind === 'barrier') ckBarrier(x, z);
+    else if (kind === 'plinth') ckPlinth(x, z);
     else addCar(x, z, (k % 2) ? 'compact' : 'regular', 0, true, ctCarColors[k % ctCarColors.length]);
   }
   function placeCtChain(x, z0){
@@ -5474,8 +5484,8 @@ function ctLamp(x, z){
   })(); // centre flanks: z = 7, 16.5, ..., 197 (SECOND's route)
   /* three centre blockers (plain obstacles, NOT covers), each in a
      centre cover gap and >= 10 m (euclidean) from every enemy */
-  makeCtStatue(58.3);                                     // the plaza statue
-  makeCtBarricade(106.75);                                // barricade of WATCH vans
+  ckStatue(58.3);                                     // the plaza statue
+  ckBarricade(106.75);                                // barricade of WATCH vans
   addCar(0, 154.5, 'truck', Math.PI / 2, false, 0x39445c); // WATCH truck across the path
   /* goal gate at z = 200: gold posts + bar before the tower */
   [-1, 1].forEach(function(sd){
