@@ -109,6 +109,8 @@
   #confirmmsg{font-size:15px;color:#e8ecf4}
   #confirm .startbtns{margin-top:22px;margin-bottom:0}
   /* v1.36 */
+  #hud::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(118px + env(safe-area-inset-top));background:linear-gradient(rgba(5,9,16,.62),rgba(5,9,16,.44) 52%,rgba(5,9,16,.20) 80%,rgba(5,9,16,0));pointer-events:none} /* v1.40: the small print reads on every sky */
+  #proglabel{color:#dbe4f2}
   .endbtns{display:flex;flex-direction:column;gap:10px;width:min(82%,340px);margin-top:22px}
   .endbtns .widebtn{text-align:center;border-radius:999px;padding:14px 16px}
   .widebtn.main{border-color:#ffd257;color:#ffd257;background:rgba(255,210,87,.14)}
@@ -161,7 +163,7 @@
       <button id="startbtn" class="widebtn" type="button">はじめる</button>
       <button id="continuebtn" class="widebtn" type="button">つづける</button>
     </div>
-    <div class="version">REDLINE AGENT prototype v1.39</div>
+    <div class="version">REDLINE AGENT prototype v1.40</div>
   </div>
   <div id="confirm" class="overlay hidden">
     <div class="otitle" id="confirmtitle">確認 1 / 3</div>
@@ -408,9 +410,9 @@ newStageWorld({ bg: 0x8a9f90, fogNear: 22, fogFar: 82,           // stage 10: ju
 newStageWorld({ bg: 0xb4bcc0, fogNear: 30, fogFar: 104,          // stage 11: the bank's square, morning after rain (v1.39: sun breaking through ahead)
                 hemiSky: 0xcbd5e0, hemiGround: 0x9a9282, hemiInt: 0.80,
                 sunCol: 0xffe6bc, sunInt: 0.66, sunPos: [9, 24, 20] });
-newStageWorld({ bg: 0xaebfd0, fogNear: 26, fogFar: 95,           // stage 12: space-elevator construction apron, bright hazy daylight
-                hemiSky: 0xdcecf5, hemiGround: 0x676c70, hemiInt: 1.05,
-                sunCol: 0xfff2d8, sunInt: 1.1, sunPos: [12, 36, -8] });
+newStageWorld({ bg: 0xc2cfd2, fogNear: 34, fogFar: 116,          // stage 12: the space elevator's building site (v1.40: tropical noon, cumulus)
+                hemiSky: 0xb4cdea, hemiGround: 0x9a8a72, hemiInt: 0.66,
+                sunCol: 0xfff0d2, sunInt: 0.92, sunPos: [17, 28, 23] });
 newStageWorld({ bg: 0x0d1220, fogNear: 26, fogFar: 92,           // stage 13: doomsday clock-tower plaza at night, wet stone, lamp glow
                 hemiSky: 0x93a9cc, hemiGround: 0x12141c, hemiInt: 0.85,
                 sunCol: 0xcfe0ff, sunInt: 0.5, sunPos: [-12, 30, -8] });
@@ -1595,6 +1597,8 @@ var TERRAIN = {
        shadow: { back: 16, ahead: 50, half: 20, step: 8 } },
   8: { style: 'alley', half: 12.2, inner: 9.0, outerFrom: 9.9, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x0c1322, skyMid: 0x1a2538, haze: 0x222e42, glow: 0, flat: true,
        shadow: { back: 16, ahead: 52, half: 24, step: 8 } },
+  11: { style: 'site', half: 44, inner: 9.6, outerFrom: 10.2, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x2a62a8, skyMid: 0x6fa6d2, haze: 0xc2cfd2, glow: 0, flat: true,
+       shadow: { back: 16, ahead: 54, half: 28, step: 8 } },
   10: { style: 'plaza', half: 12.2, inner: 9.0, outerFrom: 9.9, img: [], sandA: 0, sandB: 0, pan: 0, skyTop: 0x667a92, skyMid: 0x8b9cad, haze: 0xb4bcc0, glow: 0, flat: true,
        shadow: { back: 16, ahead: 52, half: 24, step: 8 } },
   9: { style: 'jungle', key: 'comms', pad: [80, 141], half: 40, inner: 9.0, outerFrom: 10.2, img: ['field_soil', 'field_grass', 'field_cliff'],
@@ -1644,7 +1648,7 @@ var tShadowChunk = (function(){
    (free-standing rock, sand at its foot and on its ledges), 'rust' --- */
 function terrainMaterial(cfg, kind, opt){
   var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, vertexColors: kind === 'ruinwall' || kind === 'adobe' || kind === 'wood' || kind === 'box' || kind === 'gear' || kind === 'stencil' || kind === 'steel' || kind === 'tile' || kind === 'stone', side: kind === 'rust' || kind === 'ruinwall' ? THREE.DoubleSide : THREE.FrontSide });
-  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', souk = cfg.style === 'souk', port = cfg.style === 'port', bridge = cfg.style === 'bridge', station = cfg.style === 'station', alley = cfg.style === 'alley', plaza = cfg.style === 'plaza', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins || souk;
+  var ground = kind === 'floor' || kind === 'wall', jungle = cfg.style === 'jungle', city = cfg.style === 'city', ruins = cfg.style === 'ruins', souk = cfg.style === 'souk', port = cfg.style === 'port', bridge = cfg.style === 'bridge', station = cfg.style === 'station', alley = cfg.style === 'alley', plaza = cfg.style === 'plaza', site = cfg.style === 'site', hard = kind === 'paint' || kind === 'conc', rocky = kind === 'wall' || kind === 'rock' || jungle || ruins || souk;
   m.onBeforeCompile = function(sh){
     var U = sh.uniforms; U.uTime = tTime;
     U.tN = { value: tNoiseTex }; if (city){ U.tB = { value: tCity.tex }; U.uL = tCity.uL; U.uC = tCity.uC; } else if (port) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tPort[k]; }); else if (bridge) ['uL', 'uC', 'uB', 'uBH'].forEach(function(k){ U[k] = tBr[k]; }); else if (station) ['uL', 'uC', 'uB', 'uBC'].forEach(function(k){ U[k] = tSt[k]; }); else if (alley) ['uL', 'uC', 'uB', 'uBC', 'uP', 'uPC'].forEach(function(k){ U[k] = tAl[k]; }); else if (plaza) ['uB', 'uBC', 'uRain'].forEach(function(k){ U[k] = tPz[k]; }); else if (cfg.img.length) U.tClay = { value: tImage(cfg.img[0]) };
@@ -1663,7 +1667,7 @@ function terrainMaterial(cfg, kind, opt){
       'vec3 gn = normalize(vWn); vec3 vd = vWp - cameraPosition; float dist = length(vd);',
       'vec4 n1 = texture2D(tN, vWp.xz * 0.0011), n2 = texture2D(tN, vWp.xz * 0.013 + 0.37);',
       'float grain = texture2D(tN, vWp.xz * 0.11).b, n3 = texture2D(tN, vWp.xz * 0.034).r;'];
-    if (port) f = f.concat(portShade(kind)); else if (bridge) f = f.concat(bridgeShade(kind)); else if (station) f = f.concat(stationShade(kind)); else if (alley) f = f.concat(alleyShade(kind)); else if (plaza) f = f.concat(plazaShade(kind)); else {
+    if (port) f = f.concat(portShade(kind)); else if (bridge) f = f.concat(bridgeShade(kind)); else if (station) f = f.concat(stationShade(kind)); else if (alley) f = f.concat(alleyShade(kind)); else if (plaza) f = f.concat(plazaShade(kind)); else if (site) f = f.concat(siteShade(kind)); else {
     if (city) f.unshift('vec3 em = vec3(0.0);'); if (city) f = f.concat(cityShade(kind)); else if (ruins) f = f.concat(ruinsShade(kind)); else if (souk) f = f.concat(soukShade(kind)).map(function(t){ return t.replace('GRAINX', 'max(g1, g2) * 0.5 + min(g1, g2) * 0.5'); }); else if (jungle) f = f.concat(kind === 'paint' || kind === 'cloth' || kind === 'conc' ? facilityShade(kind) : jungleShade(kind, cfg)).map(function(t){ return t.replace(/PADZ/g, cfg.pad ? 'vec2(' + cfg.pad.map(function(v){ return v.toFixed(1); }).join(',') + ')' : '').replace('BARKUV', opt && opt.lying ? 'vec2(vWp.y + vWp.z, vWp.x)' : 'vec2(vWp.x + vWp.z, vWp.y)'); });
     else {
     f.push(
@@ -1701,8 +1705,8 @@ function terrainMaterial(cfg, kind, opt){
     f.push('diffuseColor.rgb = col;'); if (kind === 'stencil') f.push('diffuseColor.a = stencil;');
     sh.fragmentShader = 'uniform sampler2D tN, tClay; uniform vec3 cA, cB, cPan; uniform float uTime;\n' + (ground ? 'varying float vAo;\n' : '') +
       (rocky ? 'uniform sampler2D tStrata, tRed; uniform vec3 cRock;\n' : '') + (opt && opt.body !== undefined ? 'uniform vec3 cBody;\n' : '') +
-      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : bridge ? BRIDGE_GLSL + '\n' : station ? STATION_GLSL + '\n' : alley ? ALLEY_GLSL + '\n' : plaza ? PLAZA_GLSL + '\n' : port ? PORT_GLSL + '\n' + (kind === 'box' ? 'varying vec3 vCu;\n' : kind === 'stencil' ? 'varying vec3 vCu; varying vec2 vTu; uniform sampler2D tDec;\n' : '') : '') +
-      sh.fragmentShader.replace('#include <emissivemap_fragment>', city || port || bridge || station || alley || plaza ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
+      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' + (city ? CITY_GLSL + '\n' : ruins ? RUIN_GLSL + '\n' : bridge ? BRIDGE_GLSL + '\n' : station ? STATION_GLSL + '\n' : alley ? ALLEY_GLSL + '\n' : plaza ? PLAZA_GLSL + '\n' : site ? SITE_GLSL + '\n' : port ? PORT_GLSL + '\n' + (kind === 'box' ? 'varying vec3 vCu;\n' : kind === 'stencil' ? 'varying vec3 vCu; varying vec2 vTu; uniform sampler2D tDec;\n' : '') : '') +
+      sh.fragmentShader.replace('#include <emissivemap_fragment>', city || port || bridge || station || alley || plaza || site ? 'totalEmissiveRadiance += em;' : '#include <emissivemap_fragment>').replace('#include <map_fragment>', f.join('\n'))
         .replace('#include <lights_phong_pars_fragment>', THREE.ShaderChunk.lights_phong_pars_fragment.replace(/reflectedLight\.directSpecular \+=[^;]*;/, '')) // nothing here shines
         .replace('#include <shadowmap_pars_fragment>', tShadowChunk)
         .replace('#include <normal_fragment_maps>', [
@@ -1719,6 +1723,7 @@ function outerRelief(cfg, x, z){ // height added to groundY beyond the lanes
   if (cfg.style === 'ruins') return ruinsRelief(cfg, x, z);
   if (cfg.style === 'souk') return -0.03;
   if (cfg.style === 'bridge' || cfg.style === 'station' || cfg.style === 'alley' || cfg.style === 'plaza') return 0;
+  if (cfg.style === 'site') return siteRelief(x, z);
   if (cfg.style === 'port') return x < PORT_EDGE ? -3.2 : -0.02;
   var ax = Math.abs(x);
   if (ax <= cfg.outerFrom) return 0;
@@ -1796,7 +1801,7 @@ function buildTerrainGround(w, cfg){
     var me = new THREE.Mesh(g, mats[pt[2]]); me.receiveShadow = true; me.castShadow = pt[2] === 'wall'; me.name = 'terrain-' + pt[2]; me.userData.span = [z0 + ra * dz, z0 + rb * dz];
     w.group.add(me);
   });
-  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else if (cfg.style === 'souk') buildSouk(w, cfg); else if (cfg.style === 'port') buildPortSite(w, cfg); else if (cfg.style === 'bridge') buildBridgeSite(w, cfg); else if (cfg.style === 'station') buildStationHall(w, cfg); else if (cfg.style === 'alley') buildAlleySite(w, cfg); else if (cfg.style === 'plaza') buildPlazaSite(w, cfg); else buildTerrainLitter(w, cfg);
+  if (cfg.style === 'jungle') buildJungleForest(w, cfg); else if (cfg.style === 'ruins') buildRuinsTown(w, cfg); else if (cfg.style === 'souk') buildSouk(w, cfg); else if (cfg.style === 'port') buildPortSite(w, cfg); else if (cfg.style === 'bridge') buildBridgeSite(w, cfg); else if (cfg.style === 'station') buildStationHall(w, cfg); else if (cfg.style === 'alley') buildAlleySite(w, cfg); else if (cfg.style === 'plaza') buildPlazaSite(w, cfg); else if (cfg.style === 'site') buildSite(w, cfg); else buildTerrainLitter(w, cfg);
 }
 /* --- layered rock: a rounded block cut into beds, one welded surface --- */
 function mergeGeos(list){
@@ -1938,10 +1943,10 @@ function skyStrip(cfg){ // 120 degrees wide, 20 high; bottom edge = 0 degrees
 }
 function buildTerrainSky(w, cfg){
   var mat = new THREE.ShaderMaterial({ depthWrite: false, side: THREE.BackSide,
-    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'plaza' ? plazaStrip() : cfg.style === 'alley' ? alleyStrip() : cfg.style === 'bridge' ? bridgeStrip() : cfg.style === 'port' ? portStrip() : cfg.style === 'souk' ? soukStrip() : cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
+    uniforms: { tN: { value: tNoiseTex }, tS: { value: cfg.style === 'site' ? siteStrip() : cfg.style === 'plaza' ? plazaStrip() : cfg.style === 'alley' ? alleyStrip() : cfg.style === 'bridge' ? bridgeStrip() : cfg.style === 'port' ? portStrip() : cfg.style === 'souk' ? soukStrip() : cfg.style === 'ruins' ? ruinsStrip() : cfg.style === 'city' ? cityStrip() : cfg.style === 'jungle' ? jungleStrip(cfg) : skyStrip(cfg) }, uGlow: { value: cfg.glow }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
                 uDust: { value: 0 }, uTime: tTime, uSun: { value: new THREE.Vector3().fromArray(w.env.sunPos).normalize() } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
-    fragmentShader: cfg.style === 'plaza' ? plazaSkyFragment() : cfg.style === 'alley' ? alleySkyFragment() : cfg.style === 'bridge' ? bridgeSkyFragment() : [
+    fragmentShader: cfg.style === 'site' ? siteSkyFragment() : cfg.style === 'plaza' ? plazaSkyFragment() : cfg.style === 'alley' ? alleySkyFragment() : cfg.style === 'bridge' ? bridgeSkyFragment() : [
       'uniform sampler2D tN, tS; uniform vec3 cTop, cMid, cHaze, uSun; uniform float uDust, uGlow; varying vec3 vD;',
       'void main(){ vec3 d = normalize(vD); float el = degrees(asin(clamp(d.y, -1.0, 1.0))), az = degrees(atan(d.x, d.z));',
       ' vec3 c = mix(cHaze, cMid, smoothstep(3.5, 9.0, el)); c = mix(c, cTop, smoothstep(5.5, 24.0, el));',
@@ -2006,7 +2011,7 @@ function terrainFrame(){
   if (w.sky) w.sky.material.uniforms.uDust.value = W.intensity;
   var reach = scene.fog.far - 8; // nothing past the fog's end is drawn: it could only cut holes in the far view
   w.group.children.forEach(function(m){ var sp = m.userData.span; if (sp) m.visible = sp[1] > S.pz - 16 && sp[0] < S.pz + Math.min(reach, m.userData.far || (m.isInstancedMesh ? 55 : 86)); }); // past the fog's end nothing is drawn
-  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w); else if (cfg.style === 'souk') soukFrame(); else if (cfg.style === 'port') portFrame(w); else if (cfg.style === 'bridge') bridgeFrame(w); else if (cfg.style === 'station') stationFrame(w); else if (cfg.style === 'alley') alleyFrame(w); else if (cfg.style === 'plaza') plazaFrame(w);
+  if (cfg.style === 'city') cityFrame(w); else if (cfg.style === 'ruins') ruinsFrame(w); else if (cfg.style === 'souk') soukFrame(); else if (cfg.style === 'port') portFrame(w); else if (cfg.style === 'bridge') bridgeFrame(w); else if (cfg.style === 'station') stationFrame(w); else if (cfg.style === 'alley') alleyFrame(w); else if (cfg.style === 'plaza') plazaFrame(w); else if (cfg.style === 'site') siteFrame(w);
   if (!cfg.shadow) return;
   var s = cfg.shadow, at = Math.round(S.pz / s.step) * s.step;
   if (w.shadowAt === at) return;
@@ -3530,6 +3535,133 @@ function plazaFrame(w){
   tPz.uRain.value = Math.max(0, Math.min(1, (W.intensity - 0.12) / 0.2)); var t = tTime.value;
   w.birds.forEach(function(g, n){ var h = g.userData.home, a = h[2], k = Math.max(0, Math.min(1, (S.pz - (h[1] - 9 - a * 2)) / 11)), sd = h[0] > 0 ? 1 : -1, fly = k > 0.001; g.visible = k < 0.98 && h[1] - S.pz < 60; if (!g.visible) return; var pk = Math.max(0, Math.sin(t * (1.2 + a) + n * 2)); g.position.set(h[0] + sd * k * k * 9 + (fly ? 0 : 0.10 * Math.sin(t * 0.3 + n)), 0.05 + 9 * Math.pow(k, 1.3), h[1] + k * (5 + 8 * a)); g.rotation.set(fly ? -0.35 : 0.35 * (pk > 0.8 ? 1 : 0), fly ? sd * 0.6 * k + a - 0.5 : a * 6.28 + Math.sin(t * 0.2 + n) * 0.5, 0); var f = fly ? Math.sin(t * 26 + n) * 0.9 : 1.35; g.children[1].rotation.z = f; g.children[2].rotation.z = -f; });
 }
+/* ===== v1.40: THE SPACE ELEVATOR'S BUILDING SITE (stage 12) =====
+   Dry concrete under a tropical noon: no mirror rays here, so the ground
+   is cheap. The tower itself is drawn on the sky (it is kilometres away);
+   its ribbon runs to the zenith and climbers ride up it. */
+var tSi = { glow: [] };
+var SITE_SKY = [
+  '#define SUNE normalize(vec3(0.430, 0.690, 0.582))',
+  'vec3 siteSky(vec3 r){ float e = max(r.y, 0.0); vec3 c = mix(vec3(0.760, 0.840, 0.880), vec3(0.420, 0.640, 0.840), smoothstep(0.0, 0.24, e)); c = mix(c, vec3(0.150, 0.370, 0.660), smoothstep(0.16, 0.80, e)); return c + vec3(1.0, 0.95, 0.82) * 0.22 * pow(max(dot(r, SUNE), 0.0), 9.0); }'].join('\n');
+var SITE_GLSL = ['float ch(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }', SITE_SKY].join('\n');
+function siteShade(kind){
+  if (kind === 'stone' || kind === 'gear' || kind === 'steel') return [
+    'float hgt = 0.0; vec2 rip = vec2(0.0), suv = abs(gn.y) > 0.6 ? vWp.xz : (abs(gn.x) > abs(gn.z) ? vWp.zy : vWp.xy); float a1 = texture2D(tN, suv * vec2(0.065, 0.0055)).r, a2 = texture2D(tN, suv * 0.040).g, a3 = texture2D(tN, suv * 0.23).b, nearF = 1.0 - smoothstep(14.0, 36.0, dist); vec3 col = pow(vColor, vec3(0.15));',
+    kind === 'stone' ? /* cast concrete: board marks, tie holes, water runs */
+      'float bd = abs(fract(suv.y / 0.30) - 0.5) * 0.30; col *= 0.80 + 0.16 * a2 + 0.18 * a3; col *= 1.0 - 0.14 * (1.0 - smoothstep(0.004, 0.012 + dist * 0.0008, 0.15 - bd)) * nearF * step(abs(gn.y), 0.6); vec2 th = (fract(suv / vec2(0.9, 0.6)) - 0.5) * vec2(0.9, 0.6); col *= 1.0 - 0.5 * (1.0 - smoothstep(0.018, 0.026, length(th))) * nearF * step(abs(gn.y), 0.6); col *= 1.0 - 0.15 * smoothstep(0.55, 0.90, a1); float gz = 0.08, ru = 0.0;'
+      : kind === 'steel' ? /* red-lead primer and bare steel, rust bleeding through */
+      'float ru = smoothstep(0.50, 0.74, a1 * 0.42 + a2 * 0.30 + a3 * 0.28); col *= 0.80 + 0.18 * a1 + 0.14 * a3; col = mix(col, mix(vec3(0.34, 0.18, 0.10), vec3(0.56, 0.32, 0.17), a3), ru * 0.70); float gz = 0.30;'
+      : 'float ru = smoothstep(0.62, 0.72, a1 * 0.40 + a2 * 0.22 + a3 * 0.38); col *= 0.84 + 0.14 * a1 + 0.12 * a3; col = mix(col, mix(vec3(0.36, 0.21, 0.13), vec3(0.50, 0.31, 0.19), a3), ru * 0.55); float gz = 0.34;',
+    'float dl = 1.0 - smoothstep(0.02, 0.55, vWp.y + (a2 - 0.5) * 0.4), dt = smoothstep(0.75, 0.98, gn.y) * (0.20 + 0.35 * a2); col = mix(col, vec3(0.62, 0.55, 0.45), max(dl * 0.42, dt * 0.45));', // site dust
+    'vec3 rr = reflect(vd / dist, gn); float fz = pow(1.0 - clamp(dot(-vd / dist, gn), 0.0, 1.0), 3.0); vec3 em = siteSky(vec3(rr.x, abs(rr.y), rr.z)) * (0.05 + 0.45 * fz) * gz * (1.0 - ru) + col * vec3(0.10, 0.12, 0.15);'];
+  var wall = kind === 'wall';
+  return [
+    'float hgt = 0.0; vec2 rip = vec2(0.0); float ax = abs(vWp.x), fine = texture2D(tN, vWp.xz * 0.31).g, chip = texture2D(tN, vWp.xz * 1.3).r, nearF = 1.0 - smoothstep(15.0, 42.0, dist), aa = 0.008 + dist * 0.0016;',
+    /* bare earth beyond the slab: gravel, ruts */
+    'vec3 dirt = mix(vec3(0.520, 0.420, 0.315), vec3(0.640, 0.545, 0.430), n2.b * 0.6 + n3 * 0.4) * (0.72 + 0.30 * grain + 0.28 * fine); float peb = smoothstep(0.66, 0.74, chip) * nearF; dirt = mix(dirt, vec3(0.62, 0.60, 0.57) * (0.6 + 0.6 * fine), peb * 0.7); hgt = peb * 0.012 + grain * 0.010 * nearF;',
+    wall ? 'vec3 col = dirt; vec3 em = col * vec3(0.05, 0.06, 0.08);' : [
+    /* 5 m slabs, saw cuts, tar in the joints, a broom finish, patches, tyre polish */
+    'vec2 sz = vec2(5.0, 5.0), g = (vWp.xz + vec2(2.5, 1.0)) / sz, id = floor(g), fr = (0.5 - abs(fract(g) - 0.5)) * sz; float sh = ch(id), ed = min(fr.x, fr.y) + (fine - 0.5) * 0.03, sw = min(abs(fract(g.x * 2.0) - 0.5), abs(fract(g.y * 2.0) - 0.5)) * 2.5; vec3 col = mix(vec3(0.560, 0.555, 0.535), vec3(0.610, 0.595, 0.560), sh) * (0.90 + 0.12 * fract(sh * 7.0)); col *= 0.74 + 0.20 * n3 + 0.16 * fine + 0.14 * grain; col *= 1.0 - 0.022 * sin((mod(id.x + id.y, 2.0) < 0.5 ? vWp.x : vWp.z) * 95.0) * nearF;',
+    'col *= 1.0 - 0.72 * (1.0 - smoothstep(0.018, 0.045 + aa, ed)); col *= 1.0 - 0.30 * (1.0 - smoothstep(0.006, 0.014 + aa, sw)) * nearF; float ck = abs(n2.a * 0.55 + n3 * 0.45 - 0.5); col *= 1.0 - 0.5 * (1.0 - smoothstep(0.002, 0.008, ck)) * smoothstep(0.44, 0.60, n1.a) * (1.0 - smoothstep(10.0, 22.0, dist));',
+    'float tr = (1.0 - smoothstep(0.16, 0.46, abs(abs(vWp.x - 0.8 * sin(vWp.z * 0.045)) - 1.05))) * (0.5 + 0.5 * n2.r); col *= 1.0 - 0.17 * tr; col = mix(col, vec3(0.16, 0.155, 0.15), smoothstep(0.60, 0.92, n2.b * 0.55 + n3 * 0.45) * 0.30);',
+    /* paint: yellow haul lanes, white limits, slab numbers, the hatched stop zone before the gate */
+    'float worn = smoothstep(0.26, 0.54, n3 * 0.55 + fine * 0.45), yl = 1.0 - smoothstep(0.085, 0.085 + aa, abs(ax - 3.45)), wl = 1.0 - smoothstep(0.07, 0.07 + aa, abs(ax - 8.3)); col = mix(col, vec3(0.80, 0.585, 0.12), yl * worn * 0.88); col = mix(col, vec3(0.80, 0.80, 0.78), wl * worn * 0.8);',
+    'for (int k = 0; k < 3; k++) { float zc = k == 0 ? 196.0 : k == 1 ? 47.5 : 118.5, hw = k == 0 ? 3.5 : 0.9; float zz = abs(vWp.z - zc); if (zz < hw + 0.2 && ax < 8.3) { float st = step(0.5, fract((vWp.x + vWp.z) / (k == 0 ? 1.7 : 0.9))); vec3 hc = mix(vec3(0.13, 0.13, 0.135), vec3(0.83, 0.60, 0.11), st); col = mix(col, hc, (1.0 - smoothstep(hw, hw + aa, zz)) * (0.35 + 0.55 * worn)); } }',
+    'float sand = smoothstep(0.50, 0.74, n1.b * 0.45 + n2.g * 0.40 + n3 * 0.15 + smoothstep(6.5, 10.4, ax) * 0.30); col = mix(col, dirt * 1.02, sand * 0.72); float edge = smoothstep(9.3, 9.75, ax + (n3 - 0.5) * 0.7); col = mix(col, dirt, edge); hgt *= max(edge, sand * 0.5);',
+    'vec3 rr = reflect(vd / dist, vec3(0.0, 1.0, 0.0)); vec3 em = siteSky(rr) * 0.10 * pow(1.0 - clamp(-vd.y / dist, 0.0, 1.0), 3.0) * (1.0 - sand) + col * vec3(0.05, 0.06, 0.08);'].join('\n')];
+}
+function siteSkyFragment(){ return [
+  'uniform sampler2D tN, tS; uniform vec3 cTop, cMid, cHaze, uSun; uniform float uDust, uGlow, uTime; varying vec3 vD;', SITE_SKY,
+  'float fb(vec2 q){ return texture2D(tN, q).r * 0.50 + texture2D(tN, q * 2.1 + 0.31).g * 0.27 + texture2D(tN, q * 4.7 + 0.7).b * 0.15 + texture2D(tN, q * 11.0 + 0.2).a * 0.08; }',
+  'void main(){ vec3 d = normalize(vD); float el = degrees(asin(clamp(d.y, -1.0, 1.0))), az = degrees(atan(d.x, d.z)); vec3 c = siteSky(vec3(d.x, max(d.y, 0.0), d.z));',
+  /* a wall of cumulus standing on the horizon, wisps high up */
+  ' vec2 q = vec2(az * 0.0022 + uTime * 0.00006, el * 0.0042); float a = fb(q), b = fb(q + vec2(0.0030, 0.0070)), ht = 7.5 + 13.0 * texture2D(tN, vec2(az * 0.0011 + 0.17, 0.3)).r, th = mix(0.28, 0.74, smoothstep(0.0, ht, el)), k = smoothstep(th, th + 0.085, a) * smoothstep(-0.5, 2.5, el) * (1.0 - 0.70 * exp(-az * az / 46.0)), lit = clamp((a - b) * 5.5 + 0.60, 0.0, 1.0);',
+  ' vec3 cl = mix(vec3(0.600, 0.680, 0.770), vec3(1.0, 0.990, 0.960), lit); cl = mix(cl, vec3(0.80, 0.86, 0.90), exp(-max(el, 0.0) * 0.28) * 0.6); c = mix(c, cl, k * 0.95); float ci = smoothstep(0.50, 0.75, texture2D(tN, vec2(az * 0.0006 + el * 0.0010, el * 0.0052 + 0.4)).b) * smoothstep(16.0, 30.0, el); c = mix(c, vec3(0.93, 0.96, 0.98), ci * 0.40);',
+  ' vec4 s = texture2D(tS, clamp(vec2(0.5 - az / 60.0, el / 20.0), 0.0, 1.0)); float air = 0.06 + 0.40 * exp(-max(el, 0.0) * 0.42); c = mix(c, mix(s.rgb, vec3(0.74, 0.82, 0.87), air), s.a * step(0.0, el) * step(el, 19.9) * step(abs(az), 29.9) * (1.0 - 0.55 * uDust));',
+  /* the ribbon to the zenith, and cars climbing it */
+  ' if (el > 15.0) { float rx = abs(d.x / max(d.z, 0.02)) * 57.3, on = step(0.0, d.z) * (1.0 - smoothstep(0.085, 0.125, rx * cos(radians(min(el, 80.0))))); c = mix(c, vec3(0.93, 0.96, 0.98), on * (0.90 - 0.45 * smoothstep(30.0, 75.0, el))); }',
+  ' for (int i = 0; i < 3; i++) { float p = fract(uTime * 0.0125 + float(i) * 0.333), ce = 3.4 + 62.0 * p * p; vec2 v = vec2(az * cos(radians(ce)), el - ce); float sz = mix(0.34, 0.12, p); vec2 bx = abs(v) - vec2(sz * 0.62, sz); float body = 1.0 - smoothstep(-0.02, 0.03, max(bx.x, bx.y)); c = mix(c, mix(vec3(0.90, 0.55, 0.14), vec3(1.0, 0.94, 0.80), step(0.0, v.y)), body); c += vec3(1.0, 0.80, 0.45) * 0.55 * exp(-dot(v, v) / (sz * sz * 5.0)); }',
+  ' c = mix(c, cHaze, max((1.0 - smoothstep(-0.6, 1.8, el)) * 0.96, uDust * mix(0.88, 0.35, smoothstep(2.0, 24.0, el)))); gl_FragColor = vec4(c, 1.0); }'].join('\n'); }
+function siteStrip(){ // 60 degrees wide: the tower's flared lattice foot, its decks, cranes at work around it
+  var W0 = 2048, H0 = 1024, c = document.createElement('canvas'); c.width = W0; c.height = H0; var g = c.getContext('2d'), u = W0 / 60, v = H0 / 20, X = function(a){ return W0 / 2 - a * u; }, Y = function(e){ return H0 - e * v; }, i, k;
+  function wd(e){ return 0.16 + 4.3 * Math.pow(Math.max(0, 1 - e / 17.5), 3.1) + 0.55 * Math.max(0, 1 - e / 17.5); }
+  function ln(a0, e0, a1, e1, w, col){ g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(X(a0), Y(e0)); g.lineTo(X(a1), Y(e1)); g.stroke(); }
+  for (i = 0; i < 64; i++){ var a = -30 + i * 0.95, h = 0.5 + 1.3 * tHash(i, 701); g.fillStyle = ['rgb(126,142,154)', 'rgb(140,154,164)', 'rgb(116,132,146)'][i % 3]; g.fillRect(X(a + 0.8), Y(h), 0.86 * u, H0); if (i % 6 === 2){ g.fillStyle = 'rgb(196,204,208)'; g.beginPath(); g.ellipse(X(a), Y(h + 0.1), 0.5 * u, 0.34 * v, 0, 0, 7); g.fill(); } }
+  function crane(a, e, s, dir, col){ ln(a, 0, a, e, 4 * s, col); ln(a + 0.14 * s, 0, a + 0.14 * s, e, 2, col); for (var k = 0; k < e * 3; k++) ln(a, k / 3, a + 0.14 * s, (k + 1) / 3, 1.4, col); ln(a - dir * 1.0 * s, e, a + dir * 3.8 * s, e + 0.10, 4 * s, col); ln(a, e + 0.8 * s, a + dir * 2.6 * s, e + 0.1, 1.5, col); ln(a, e + 0.8 * s, a - dir * 0.9 * s, e, 1.5, col); ln(a, e, a, e + 0.8 * s, 3, col); ln(a + dir * 2.9 * s, e, a + dir * 2.9 * s, e - 1.6 * s, 1.4, col); g.fillStyle = col; g.fillRect(X(a + dir * 2.9 * s) - 5, Y(e - 1.6 * s), 10, 7); }
+  crane(-8.6, 6.4, 1.0, 1, 'rgb(206,150,62)'); crane(9.4, 7.6, 1.1, -1, 'rgb(206,150,62)'); crane(-14.5, 4.6, 0.8, -1, 'rgb(190,120,72)'); crane(15.6, 5.2, 0.85, 1, 'rgb(190,120,72)'); crane(4.9, 9.6, 0.8, -1, 'rgb(214,160,72)');
+  /* the lattice: far legs, then near legs, lit from the left */
+  function shell(col, w, off){ var n = 7; for (var j = 0; j <= n; j++){ g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (var e = 0; e <= 17.5; e += 0.35){ var t = j / n * 2 - 1, x = Math.sin(t * 1.45 + off) * wd(e); e ? g.lineTo(X(x), Y(e)) : g.moveTo(X(x), Y(e)); } g.stroke(); } for (var s = -1; s <= 1; s += 2) for (j = 0; j < 9; j++){ g.lineWidth = w * 0.55; g.beginPath(); for (e = 0; e <= 17.5; e += 0.25){ var ph = j / 9 * 6.2832 + s * e * 0.55; if (Math.cos(ph) < 0) { g.moveTo(X(Math.sin(ph) * wd(e)), Y(e)); continue; } g.lineTo(X(Math.sin(ph) * wd(e)), Y(e)); } g.stroke(); } }
+  shell('rgba(84,112,138,0.85)', 4, 0.2); var gr = g.createLinearGradient(X(4), 0, X(-4), 0); gr.addColorStop(0, 'rgb(236,238,232)'); gr.addColorStop(0.5, 'rgb(150,172,190)'); gr.addColorStop(1, 'rgb(72,100,128)'); shell(gr, 7, 0);
+  g.fillStyle = gr; [[1.5, 0.34, 1.12], [3.3, 0.26, 1.10], [5.2, 0.24, 1.14], [7.4, 0.30, 1.30], [10.0, 0.22, 1.35], [13.2, 0.26, 1.9], [16.6, 0.34, 3.2]].forEach(function(q){ var w = wd(q[0]) * q[2]; g.fillStyle = gr; g.beginPath(); g.ellipse(X(0), Y(q[0]), w * u, 0.16 * v + w * 2.2, 0, 0, 7); g.fill(); g.fillRect(X(w), Y(q[0] + q[1]), 2 * w * u, q[1] * v); g.fillStyle = 'rgba(70,92,110,0.75)'; for (var k = 0; k < w * 7; k++) g.fillRect(X(w) + (k + 0.3) * 2 * w * u / Math.floor(w * 7 + 1), Y(q[0] + q[1] * 0.72), 5, 5); g.fillStyle = 'rgb(255,92,66)'; g.fillRect(X(w) - 2, Y(q[0] + q[1]) - 5, 5, 5); g.fillRect(X(-w) - 3, Y(q[0] + q[1]) - 5, 5, 5); });
+  ln(0, 1.5, 0, 20, 7, 'rgb(240,246,250)'); ln(-0.10, 1.5, -0.10, 20, 2, 'rgb(150,172,190)');
+  g.fillStyle = 'rgb(168,182,192)'; g.fillRect(X(6.4), Y(1.0), 12.8 * u, H0); g.fillStyle = 'rgb(208,216,220)'; g.fillRect(X(6.6), Y(1.1), 13.2 * u, 0.16 * v); g.fillStyle = 'rgb(94,116,132)'; for (i = 0; i < 26; i++) g.fillRect(X(6.1 - i * 0.48), Y(0.75), 9, 12);
+  var t = new THREE.CanvasTexture(c); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; return t; }
+function siteRelief(x, z){ var ax = Math.abs(x); if (ax < 10.9) return -0.05 * tNoise(x, z); var t = tStep(10.9, 14, ax), s = x < 0 ? 40 : 0; return t * (1.9 * Math.pow(tNoise(x * 0.12 + s, z * 0.10), 2.2) + 2.4 * Math.max(0, tNoise(x * 0.05 + s, z * 0.045 + 7) - 0.55) + 0.30 * tNoise(x * 0.6, z * 0.6)) - 0.12; }
+var tSiK = null;
+function siteParts(){
+  if (tSiK) return tSiK; var cfg = TERRAIN[11], K = { stone: terrainMaterial(cfg, 'stone'), gear: terrainMaterial(cfg, 'gear'), steel: terrainMaterial(cfg, 'steel'), lamp: new THREE.MeshBasicMaterial({ vertexColors: true }), girder: [], module: [], block: [] }, i, k, l;
+  var OR = 0xf0762e, WH = 0xf0ece0, DK = 0x565c62, YE = 0xf2b52c, GY = 0x9aa3aa, TB = 0xc09a66, PR = [0xb0523c, 0x9aa3aa, 0xb0523c];
+  function para(z0, z1, y0, y1, sk, x, c, l){ [-1, 1].forEach(function(s){ var g = new THREE.BufferGeometry(), a = [s * x, y0, z0], b = [s * x, y0, z1], d = [s * x, y1, Math.min(1.14, z1 + sk)], e = [s * x, y1, Math.min(1.14, z0 + sk)], P = s > 0 ? [b, a, e, b, e, d] : [a, b, d, a, d, e]; g.setAttribute('position', new THREE.Float32BufferAttribute([].concat.apply([], P), 3)); g.computeVertexNormals(); l.push([g, c]); }); }
+  l = []; [-0.85, 0.85].forEach(function(z){ l.push([slab(0.56, 0.13, 0.32, 0, 0, z, 0.03), DK], [slab(0.07, 0.92, 0.07, 0, 0.10, z, 0.01), GY]); }); l.push([slab(0.055, 0.30, 2.28, 0, 0.66, 0, 0.01), WH], [slab(0.055, 0.20, 2.28, 0, 0.30, 0, 0.01), WH], [slab(0.09, 0.06, 2.30, 0, 0.99, 0, 0.015), YE]); for (i = 0; i < 6; i++){ var z = -1.13 + i * 0.38; para(z, z + 0.19, 0.665, 0.955, 0.16, 0.031, OR, l); para(z, z + 0.19, 0.305, 0.495, 0.11, 0.031, OR, l); } [-1, 1].forEach(function(s){ l.push([slab(0.045, 0.28, 0.01, 0, 0.67, s * 1.144, 0), OR]); }); K.barrier = carJoin(l);
+  l = []; [-0.85, 0.85].forEach(function(z){ l.push([slab(0.10, 0.07, 0.10, 0, 1.05, z, 0.02), 0x3a3f44]); }); K.barrierTop = carJoin(l); l = []; [-0.85, 0.85].forEach(function(z){ var g = new THREE.CylinderGeometry(0.055, 0.06, 0.10, 10); g.translate(0, 1.17, z); l.push([g, 0xffa62e]); }); K.beacon = carJoin(l);
+  function ibeam(l, len, w, h, x, y, z, along, c){ var t = 0.035; if (along) l.push([slab(w, t, len, x, y, z, 0), c], [slab(w, t, len, x, y + h - t, z, 0), c], [slab(t, h - 2 * t, len, x, y + t, z, 0), c]); else l.push([slab(len, t, w, x, y, z, 0), c], [slab(len, t, w, x, y + h - t, z, 0), c], [slab(len, h - 2 * t, t, x, y + t, z, 0), c]); }
+  K.ibeam = ibeam;
+  for (i = 0; i < 3; i++){ l = []; [-0.9, 0.0, 0.9].forEach(function(z){ l.push([slab(0.78, 0.11, 0.14, 0, 0, z, 0.01), TB]); }); ibeam(l, 2.56, 0.35, 0.32, -0.19, 0.11, 0, true, PR[i]); ibeam(l, 2.52, 0.35, 0.32, 0.19, 0.11, 0.02, true, PR[(i + 1) % 3]); [-0.8, 0.8].forEach(function(z){ l.push([slab(0.74, 0.05, 0.10, 0, 0.43, z, 0), TB]); }); ibeam(l, 2.48, 0.35, 0.32, -0.17, 0.48, -0.03, true, PR[(i + 2) % 3]); ibeam(l, 2.54, 0.35, 0.32, 0.19, 0.48, 0, true, PR[i]); if (i < 2){ [-0.7, 0.7].forEach(function(z){ l.push([slab(0.5, 0.05, 0.10, 0, 0.80, z, 0), TB]); }); ibeam(l, 2.40, 0.35, 0.30, 0.02, 0.85, 0.04, true, PR[(i + 1) % 3]); } else for (k = 0; k < 6; k++){ var g = new THREE.CylinderGeometry(0.065, 0.065, 2.3, 10, 1, true); g.rotateX(Math.PI / 2); g.translate(-0.17 + (k % 3) * 0.14 + (k > 2 ? 0.07 : 0), 0.87 + (k > 2 ? 0.12 : 0), 0); l.push([g, 0xb8c0c6]); } [-0.55, 0.62].forEach(function(z){ l.push([slab(0.80, 0.70, 0.025, 0, 0.12, z, 0), 0x3c4248]); }); K.girder.push(carJoin(l)); }
+  for (i = 0; i < 3; i++){ var C = [0xdfe4e2, 0x7fa0b8, 0xe0a050][i], C2 = [0xb4bdbd, 0x64839a, 0xb87e38][i]; l = [[slab(1.20, 0.14, 2.40, 0, 0, 0, 0.02), DK], [slab(1.06, 2.32, 2.26, 0, 0.12, 0, 0.02), C2], [slab(1.20, 0.12, 2.40, 0, 2.44, 0, 0.02), DK]]; [-1, 1].forEach(function(s){ [-1, 1].forEach(function(t){ l.push([slab(0.11, 2.40, 0.11, s * 0.545, 0.10, t * 1.145, 0.02), DK]); }); for (k = 0; k < 12; k++) l.push([slab(0.045, 2.22, 0.10, s * 0.545, 0.17, -0.99 + k * 0.18, 0.01), C]); });
+    [-1, 1].forEach(function(s){ l.push([slab(0.76, 1.94, 0.05, 0, 0.18, s * 1.145, 0.01), C], [slab(0.06, 0.22, 0.05, 0.28, 1.02, s * 1.185, 0.01), 0x2f353a], [slab(0.44, 0.30, 0.02, -0.06, 1.62, s * 1.178, 0), 0x33404a], [slab(0.40, 0.26, 0.02, -0.06, 1.18, s * 1.178, 0), YE], [slab(0.30, 0.05, 0.02, -0.06, 1.28, s * 1.19, 0), 0x23282c]); for (k = 0; k < 4; k++) l.push([slab(0.46, 0.03, 0.03, 0, 0.34 + k * 0.07, s * 1.18, 0), C2]); }); l.push([slab(0.62, 0.22, 0.70, 0.08, 2.555 - 0.02, 0.45, 0.02), 0xc8cdcc]); K.module.push(carJoin(l)); }
+  for (i = 0; i < 3; i++){ var CC = [0xd8d4c8, 0xcfcfca, 0xd6cbb8][i]; l = [[slab(1.00, 0.80, 2.20, 0, 0, 0, 0.05), CC], [slab(0.66, 0.48, 1.80, 0, 0.80, 0, 0.05), CC]]; if (i === 1) l.push([slab(0.80, 0.10, 0.30, 0, 0.72, 0.75, 0.02), CC]); [-0.55, 0.55].forEach(function(z){ var g = new THREE.TorusGeometry(0.085, 0.014, 6, 14, Math.PI); g.translate(0, 1.27, z); l.push([g, 0x9a6a50]); }); [-1, 1].forEach(function(s){ [-0.3, 0, 0.3].forEach(function(x){ l.push([limbGeo([x, 0.25, s * 1.08], [x, 0.25, s * 1.10], 0.012, 0.012), 0x9a6a50]); }); }); K.block.push([carJoin(l), (function(){ var q = [], s; for (s = 0; s < 7; s++) [-1, 1].forEach(function(t){ q.push([slab(0.148, 0.16, 0.012, -0.445 + s * 0.148, 0.56, t * 1.102, 0), s % 2 ? 0x2a2e32 : YE]); }); return carJoin(q); })()]); }
+  return (tSiK = K);
+}
+function siBarrier(x, z){ var K = siteParts(), b = new THREE.Mesh(K.beacon, K.lamp); b.userData.flat = true; return terrainShape([new THREE.Mesh(K.barrier, K.gear), new THREE.Mesh(K.barrierTop, K.gear), b], x, z, facRec(0.3, 1.15, 'barrier', true, 1.05)); }
+function siGirder(x, z){ var K = siteParts(); return terrainShape([new THREE.Mesh(K.girder[alPick(x, z, 3)], K.steel)], x, z, facRec(0.4, 1.3, 'girder', true, 1.15)); }
+function siModule(x, z){ var K = siteParts(); return terrainShape([new THREE.Mesh(K.module[alPick(x, z, 3)], K.gear)], x, z, facRec(0.6, 1.2, 'module', true, 2.6)); }
+function siBlock(x, z){ var K = siteParts(), p = K.block[alPick(x, z, 3)]; return terrainShape([new THREE.Mesh(p[0], K.stone), new THREE.Mesh(p[1], K.gear)], x, z, facRec(0.5, 1.1, 'block', true, 1.3)); }
+function siPile(z){ var K = siteParts(), l = []; [-2.1, 0, 2.1].forEach(function(x){ l.push([slab(0.22, 0.13, 1.06, x, 0, 0, 0.01), 0xc09a66]); }); K.ibeam(l, 5.56, 0.46, 0.36, 0, 0.13, -0.26, false, 0xb0523c); K.ibeam(l, 5.50, 0.46, 0.36, 0.03, 0.13, 0.26, false, 0x9aa3aa); [-1.7, 1.7].forEach(function(x){ l.push([slab(0.12, 0.05, 0.9, x, 0.49, 0, 0), 0xc09a66]); }); K.ibeam(l, 5.30, 0.46, 0.36, -0.05, 0.54, 0, false, 0xb0523c); [-1.3, 1.3].forEach(function(x){ l.push([slab(0.03, 0.74, 1.02, x, 0.14, 0, 0), 0x3c4248]); }); return terrainShape([new THREE.Mesh(carJoin(l), K.steel)], 0, z, facRec(2.8, 0.55, 'girderpile', false, 0.9)); }
+function siLoad(z){ var K = siteParts(), l = [], c = [], y0 = 0.90; K.ibeam(l, 5.16, 0.50, 0.36, 0, y0, -0.28, false, 0xb0523c); K.ibeam(l, 5.10, 0.50, 0.36, 0.02, y0, 0.28, false, 0xb0523c); K.ibeam(l, 5.00, 0.50, 0.34, 0, y0 + 0.37, 0, false, 0x9aa3aa); [-1.6, 1.6].forEach(function(x){ c.push([slab(0.06, 0.78, 1.14, x, y0 - 0.03, 0, 0), 0x3c4248]); [-0.5, 0.5].forEach(function(d){ c.push([limbGeo([x, 1.62, d], [0, 4.3, 0], 0.018, 0.018), 0x3c4248]); }); }); c.push([slab(0.34, 0.62, 0.30, 0, 4.42, 0, 0.05), 0xf2b52c], [slab(0.10, 0.22, 0.10, 0, 4.24, 0, 0.02), 0x3c4248]); [-0.12, 0.12].forEach(function(x){ c.push([limbGeo([x, 5.0, 0], [x, 13.7, 0], 0.016, 0.016), 0x3c4248]); }); [-1, 1].forEach(function(s){ for (var i = 0; i < 10; i++) c.push([slab(0.10, 0.09, 0.012, -0.45 + i * 0.1, y0 + 0.13, s * 0.545, 0), i % 2 ? 0x2a2e32 : 0xf2b52c]); }); return terrainShape([new THREE.Mesh(carJoin(l), K.steel), new THREE.Mesh(carJoin(c), K.gear)], 0, z, facRec(2.6, 0.6, 'load', false, 1.6)); }
+function buildSite(w, cfg){
+  var K = siteParts(), part = {}, i, k, z, b; function add(kind, z0, g, c){ var q = Math.floor((z0 + 60) / 38), id = kind + q; (part[id] = part[id] || { kind: kind, z: q * 38 - 60, l: [] }).l.push([g, c]); }
+  function gy(x, z){ return siteRelief(x, z); }
+  var YE = 0xf2b52c, DK = 0x565c62, GY = 0xa8b0b6, TB = 0xc09a66, CC = 0xd4d0c4, PR = 0xb0523c, NET = 0x4f9a78;
+  function bar(z0, a, q, r, c, kind){ add(kind || 'gear', z0, limbGeo(a, q, r, r), c); }
+  /* scaffold towers: tubes, planks, ladders, toe boards, a green net on the outer face */
+  function scaffold(x, z, lv){ var s = x > 0 ? 1 : -1, i, k; [[-0.8, -1.5], [0.8, -1.5], [-0.8, 0], [0.8, 0], [-0.8, 1.5], [0.8, 1.5]].forEach(function(p){ bar(z, [x + p[0], 0, z + p[1]], [x + p[0], lv * 2 + 1.1, z + p[1]], 0.032, GY); add('gear', z, slab(0.2, 0.03, 0.2, x + p[0], 0, z + p[1], 0), DK); }); for (k = 0; k <= lv; k++){ var y = k * 2; if (k){ for (i = 0; i < 5; i++) add('gear', z, slab(0.30, 0.045, 3.1, x - 0.64 + i * 0.32, y, z, 0.01), i % 2 ? TB : 0xa8834f); add('gear', z, slab(0.03, 0.16, 3.1, x - s * 0.80, y + 0.04, z, 0), YE); } [-0.8, 0.8].forEach(function(o){ [y + 0.55, y + 1.0].forEach(function(r){ if (k) bar(z, [x + o, r, z - 1.55], [x + o, r, z + 1.55], 0.022, GY); }); if (k < lv) bar(z, [x + o, y + 0.1, z - 1.5], [x + o, y + 1.95, z], 0.020, GY); if (k < lv) bar(z, [x + o, y + 1.95, z], [x + o, y + 0.1, z + 1.5], 0.020, GY); }); [-1.5, 0, 1.5].forEach(function(o){ bar(z, [x - 0.85, y + 0.06, z + o], [x + 0.85, y + 0.06, z + o], 0.022, GY); }); } add('gear', z, slab(0.7, 0.5, 0.5, x + 0.1, 4.05, z - 0.8, 0.02), 0xe06a34); add('gear', z, slab(0.5, 0.34, 0.8, x - 0.1, 2.05, z + 0.7, 0.03), 0xb8b0a0); add('gear', z, slab(0.02, lv * 2 - 0.2, 3.0, x + s * 0.86, 0.6, z, 0), NET); }
+  [[9.75, 22], [-9.75, 52], [9.75, 82], [-9.75, 142], [9.75, 172]].forEach(function(q){ scaffold(q[0], q[1], 3); });
+  function drum(x, z, c){ var g = new THREE.CylinderGeometry(0.62, 0.62, 0.78, 22); g.rotateZ(Math.PI / 2); g.translate(x, 0.95, z); add('gear', z, g, c); for (var i = 0; i < 9; i++){ g = new THREE.TorusGeometry(0.63, 0.035, 5, 24); g.rotateY(Math.PI / 2); g.translate(x - 0.34 + i * 0.085, 0.95, z); add('gear', z, g, c); } [-0.45, 0.45].forEach(function(o){ g = new THREE.CylinderGeometry(0.95, 0.95, 0.08, 24); g.rotateZ(Math.PI / 2); g.translate(x + o, 0.95, z); add('gear', z, g, TB); g = new THREE.CylinderGeometry(0.16, 0.16, 0.10, 12); g.rotateZ(Math.PI / 2); g.translate(x + o, 0.95, z); add('gear', z, g, DK); }); }
+  drum(-9.6, 35, 0x3a4046); drum(9.6, 95, 0xd8783c); drum(-9.6, 125, 0x3a4046); drum(9.6, 160, 0x3f78a8); drum(-9.7, 90, 0xd8783c);
+  /* fence: posts, feet, wire panels, company banners */
+  var ft = stCanvas(128, 128, function(g){ g.clearRect(0, 0, 128, 128); g.strokeStyle = 'rgba(210,218,222,0.95)'; g.lineWidth = 3; for (var i = -8; i < 17; i++){ g.beginPath(); g.moveTo(i * 16, 0); g.lineTo(i * 16 + 128, 128); g.moveTo(i * 16 + 128, 0); g.lineTo(i * 16, 128); g.stroke(); } }); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; var fm = new THREE.MeshLambertMaterial({ map: ft, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false });
+  var bt = stCanvas(1024, 128, function(g){ ['#e9ecea', '#1f4f78', '#e0702c', '#e9ecea'].forEach(function(c, i){ g.fillStyle = c; g.fillRect(i * 256, 0, 254, 128); g.fillStyle = i % 3 ? '#fff' : '#1f4f78'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 34px sans-serif'; g.fillText(['天空索道', 'SKY TETHER', '安全第一', '第十二工区'][i], i * 256 + 127, 52); g.font = '700 17px sans-serif'; g.fillText(['TENKU LIFT', 'PROJECT', 'SAFETY FIRST', 'SECTOR 12'][i], i * 256 + 127, 92); }); stGrime(g, 1024, 128, 160); }), bm = new THREE.MeshLambertMaterial({ map: bt, side: THREE.DoubleSide });
+  [-1, 1].forEach(function(s){ for (z = -6; z < 206; z += 10){ add('gear', z, slab(0.08, 2.25, 0.08, s * 10.75, 0, z, 0), DK); add('stone', z, slab(0.62, 0.16, 0.30, s * 10.75, 0, z, 0.03), CC); [0.18, 2.1].forEach(function(y){ add('gear', z, slab(0.05, 0.05, 10, s * 10.75, y, z + 5, 0), DK); }); var g = new THREE.PlaneGeometry(10, 1.95), uv = g.attributes.uv, q = Math.floor(tHash(z, s + 720) * 7); for (i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * 14, uv.getY(i) * 2.7); var m = new THREE.Mesh(g, fm); m.rotation.y = Math.PI / 2; m.position.set(s * 10.75, 1.15, z + 5); m.userData.span = [z, z + 10]; w.group.add(m); if (q < 4){ g = new THREE.PlaneGeometry(5.2, 1.3); uv = g.attributes.uv; for (i = 0; i < 4; i++) uv.setX(i, (uv.getX(i) + q) / 4); m = new THREE.Mesh(g, bm); m.rotation.y = -s * Math.PI / 2; m.position.set(s * 10.68, 1.2, z + 5); m.userData.span = [z, z + 10]; w.group.add(m); } } });
+  /* building frames: slabs, columns, starter bars, safety net, props */
+  function frame(x, z, fl, fh){ var i, k, y; for (k = 0; k <= fl; k++){ y = k * fh; if (k) add('stone', z, slab(6.4, 0.28, 8.4, x, y - 0.28, z, 0.02), CC); [-2.6, 2.6].forEach(function(a){ [-3.5, 0, 3.5].forEach(function(b){ if (k < fl) add('stone', z, slab(0.46, fh, 0.46, x + a, y, z + b, 0.02), CC); else for (i = 0; i < 4; i++) bar(z, [x + a + (i % 2 ? 0.14 : -0.14), y, z + b + (i > 1 ? 0.14 : -0.14)], [x + a + (i % 2 ? 0.14 : -0.14), y + 0.9 + 0.3 * tHash(i, k), z + b + (i > 1 ? 0.14 : -0.14)], 0.018, PR, 'steel'); }); }); if (k){ var s = x > 0 ? -1 : 1; [0.5, 1.0].forEach(function(r){ bar(z, [x + s * 3.15, y + r, z - 4.1], [x + s * 3.15, y + r, z + 4.1], 0.02, YE); }); if (k < fl) add('gear', z, slab(0.02, 1.05, 8.2, x + s * 3.19, y, z, 0), k % 2 ? 0xe88a3a : NET); } if (k === fl - 1) for (i = 0; i < 6; i++) bar(z, [x - 2 + i * 0.8, y, z + 1.6], [x - 2 + i * 0.8, y + fh - 0.3, z + 1.6], 0.035, 0xe0702c); } add('gear', z, slab(1.0, 0.7, 1.4, x, fl * fh, z - 1.6, 0.02), 0x7fa0b8); }
+  frame(-17.5, 30, 4, 3.1); frame(18, 74, 5, 3.1); frame(-18, 132, 3, 3.1); frame(17.5, 176, 4, 3.1); frame(18, 14, 2, 3.1); frame(-18, 82, 4, 3.1); frame(-17.5, 186, 5, 3.1);
+  /* site offices stacked two high, with a stair */
+  [[13.4, 58], [-13.4, 148], [13.6, 132]].forEach(function(q, n){ for (k = 0; k < 2; k++){ var y = 0.15 + k * 2.65, s = q[0] > 0 ? -1 : 1; add('gear', q[1], slab(2.6, 2.5, 6.2, q[0], y, q[1], 0.03), k ? 0xe4e6e2 : 0x9ab4c4); [-2.2, -0.4, 1.4].forEach(function(o){ add('gear', q[1], slab(0.05, 1.0, 1.2, q[0] + s * 1.31, y + 0.95, q[1] + o, 0), 0x40566a); }); add('gear', q[1], slab(0.05, 2.0, 0.85, q[0] + s * 1.31, y + 0.05, q[1] + 2.55, 0), 0xe0702c); add('gear', q[1], slab(2.7, 0.12, 6.3, q[0], y + 2.5, q[1], 0.02), DK); } });
+  /* earth movers parked behind the fence */
+  [['truck', 14.2, 38, 0xe0a022], ['truck', -14.4, 108, 0xe0a022], ['truck', -14.0, 10, 0xe0702c]].forEach(function(q){ var bc = buildCarMesh(q[0], q[3]), sp = CAR_TYPES[q[0]]; bc.outer.position.set(q[1], sp.pivot + gy(q[1], q[2]), q[2]); bc.outer.rotation.y = 0.12; bc.outer.userData.span = [q[2] - 4, q[2] + 4]; w.group.add(bc.outer); });
+  /* the tower crane that holds the load, and two more at work farther off */
+  function crane(x, z, h, dir, reach, load){ function lat(a, q, wd, n, c){ var d = new THREE.Vector3(q[0] - a[0], q[1] - a[1], q[2] - a[2]), L = d.length(); d.normalize(); var u1 = Math.abs(d.y) > 0.8 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3().crossVectors(d, u1).normalize(), P = function(t, i){ var s1 = i & 1 ? 1 : -1, s2 = i & 2 ? 1 : -1; return [a[0] + d.x * t + (u1.x * s1 + v1.x * s2) * wd, a[1] + d.y * t + (u1.y * s1 + v1.y * s2) * wd, a[2] + d.z * t + (u1.z * s1 + v1.z * s2) * wd]; }; for (var i = 0; i < 4; i++) bar(z, P(0, i), P(L, i), 0.055, c); for (var k = 0; k < n; k++) [[0, 1], [1, 3], [3, 2], [2, 0]].forEach(function(e){ bar(z, P(L * k / n, e[k % 2]), P(L * (k + 1) / n, e[1 - k % 2]), 0.026, c); }); }
+    var y0 = gy(x, z); add('stone', z, slab(3.6, 0.8, 3.6, x, y0 - 0.1, z, 0.05), CC); lat([x, y0 + 0.5, z], [x, h, z], 0.68, Math.round(h / 1.45), YE); add('gear', z, slab(1.9, 0.35, 1.9, x, h, z, 0.03), DK); add('gear', z, slab(1.1, 1.4, 1.2, x + dir[0] * 0.9 - dir[1] * 1.0, h - 0.2, z + dir[1] * 0.9 + dir[0] * 1.0, 0.05), 0xe4e6e2); add('gear', z, slab(1.12, 0.7, 1.22, x + dir[0] * 0.9 - dir[1] * 1.0, h + 0.35, z + dir[1] * 0.9 + dir[0] * 1.0, 0.02), 0x40566a);
+    lat([x, h + 0.9, z], [x + dir[0] * reach, h + 0.9, z + dir[1] * reach], 0.40, Math.round(reach / 1.2), YE); lat([x, h + 0.9, z], [x - dir[0] * 5.6, h + 0.9, z - dir[1] * 5.6], 0.36, 5, YE); lat([x, h + 0.4, z], [x, h + 4.4, z], 0.30, 4, YE); bar(z, [x, h + 4.4, z], [x + dir[0] * reach * 0.72, h + 1.3, z + dir[1] * reach * 0.72], 0.03, DK); bar(z, [x, h + 4.4, z], [x - dir[0] * 5.0, h + 1.3, z - dir[1] * 5.0], 0.03, DK); add('stone', z, slab(1.3, 1.9, 1.5, x - dir[0] * 4.9, h - 0.9, z - dir[1] * 4.9, 0.04), 0xb4b0a6); tSi.glow.push([x, h + 4.7, z, 0xff4a34, 1.7, 1]);
+    if (load){ var lx = x + dir[0] * load, lz = z + dir[1] * load; add('gear', z, slab(0.7, 0.3, 0.7, lx, h + 0.3, lz, 0.02), DK); } }
+  crane(12.8, 106.75, 13.1, [-1, 0], 15.4, 12.8); crane(-24, 58, 19, [0.8, 0.6], 18, 11); crane(25, 150, 21, [-0.6, 0.8], 19, 9);
+  /* the gate house at the foot of the tower */
+  z = 226; [-1, 1].forEach(function(s){ add('stone', z, slab(5.2, 13.5, 12, s * 9.0, -0.2, z, 0.2), 0xe2e0d6); add('stone', z, slab(1.4, 15.2, 13, s * 6.1, -0.2, z, 0.2), 0xc8ccca); for (i = 0; i < 6; i++) add('gear', z, slab(4.0, 0.7, 0.10, s * 9.2, 1.4 + i * 1.95, z - 6.04, 0), 0x50667a); add('gear', z, slab(0.30, 11.5, 0.12, s * 5.2, 0.4, z - 6.4, 0), 0x9fe4f4); for (i = 0; i < 9; i++) add('gear', z, slab(0.9, 0.55, 0.06, s * 6.1, 0.2 + i * 1.1, z - 6.55, 0), i % 2 ? 0x2a2e32 : YE); }); add('stone', z, slab(23.5, 3.0, 12.6, 0, 11.6, z, 0.25), 0xe2e0d6); add('stone', z, slab(15, 1.6, 9, 0, 14.6, z, 0.2), 0xc8ccca); add('gear', z, slab(10.6, 11.6, 0.4, 0, 0, z - 3.4, 0.03), 0x7f8c96); for (i = 0; i < 8; i++) add('gear', z, slab(10.6, 0.14, 0.12, 0, 1.2 + i * 1.35, z - 3.66, 0), 0x5a666f); add('gear', z, slab(0.10, 11.4, 0.14, 0, 0, z - 3.66, 0), 0x3a4248);
+  var gs = stFace(new THREE.MeshLambertMaterial({ map: stCanvas(1024, 128, function(g){ g.fillStyle = '#1f4f78'; g.fillRect(0, 0, 1024, 128); g.fillStyle = '#fff'; g.font = '800 66px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('天空索道  地上駅', 512, 50); g.font = '700 28px sans-serif'; g.fillText('SKY TETHER  —  EARTH PORT', 512, 104); }) }), 13, 1.62, 0, 13.1, z - 6.36, Math.PI); gs.userData.span = [z - 8, z]; w.group.add(gs);
+  Object.keys(part).forEach(function(id){ var t = part[id], m = new THREE.Mesh(carJoin(t.l), K[t.kind]); m.castShadow = m.receiveShadow = true; m.name = 'terrain-site'; m.userData.span = [t.z - 12, t.z + 50]; m.userData.far = 104; w.group.add(m); });
+  /* flood lamps are off at noon; what blinks are the barrier beacons, crane lights and welders */
+  w.obstacles.forEach(function(o){ if (o.kind === 'barrier') [-0.85, 0.85].forEach(function(d){ tSi.glow.push([o.cx, 1.18, o.cz + d, 0xffa02a, 0.85, 2]); }); });
+  [[9.3, 6.4, 81], [-9.4, 4.5, 141], [-15.0, 9.8, 33], [15.2, 13.0, 76], [9.4, 4.4, 171.5]].forEach(function(q){ tSi.glow.push([q[0], q[1], q[2], 0xcfe6ff, 3.0, 3]); });
+  w.glows = tSi.glow.map(function(q){ var m = new THREE.Sprite(glowFog(new THREE.SpriteMaterial({ map: carParts().glow.map, color: q[3], transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }))); m.scale.set(q[4], q[4], 1); m.position.set(q[0], q[1], q[2]); m.userData.span = [q[2] - 1, q[2] + 1]; m.userData.kind = q[5]; w.group.add(m); return m; });
+  var sp = new THREE.BufferGeometry(); sp.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(3 * 90), 3)); w.sparks = new THREE.Points(sp, new THREE.PointsMaterial({ color: 0xffd48a, size: 0.10, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); w.sparks.frustumCulled = false; w.group.add(w.sparks);
+  w.dust = []; for (i = 0; i < 16; i++){ var ms = new THREE.Sprite(new THREE.SpriteMaterial({ map: portPuff(), color: 0xd8c4a2, transparent: true, depthWrite: false, opacity: 0 })); ms.renderOrder = 3; w.group.add(ms); w.dust.push(ms); }
+}
+var SI_WELD = [[9.3, 6.4, 81], [-9.4, 4.5, 141], [-15.0, 9.8, 33], [15.2, 13.0, 76], [9.4, 4.4, 171.5]];
+function siteFrame(w){
+  var t = tTime.value, i; w.glows.forEach(function(m, n){ var k = m.userData.kind; if (k === 1) m.material.opacity = 0.2 + 0.7 * (Math.sin(t * 2.6 + n) > 0.2); else if (k === 2) m.material.opacity = Math.sin(t * 5.5 + m.position.z * 2.1) > 0.35 ? 0.95 : 0.06; else { var on = Math.sin(t * 0.9 + n * 1.7) > -0.1; m.material.opacity = on ? 0.45 + 0.55 * Math.abs(Math.sin(t * 47 + n) * Math.sin(t * 31)) : 0; } });
+  var best = SI_WELD[0], bd = 1e9; SI_WELD.forEach(function(q){ var d = Math.abs(q[2] - S.pz - 16); if (d < bd){ bd = d; best = q; } }); w.sparks.visible = bd < 40; if (w.sparks.visible){ var a = w.sparks.geometry.attributes.position; for (i = 0; i < a.count; i++){ var k = (t * (0.9 + 0.5 * tHash(i, 730)) + tHash(i, 731)) % 1, an = tHash(i, 732) * 6.28, sp = 0.6 + 1.5 * tHash(i, 733); a.setXYZ(i, best[0] + Math.cos(an) * sp * k, Math.max(0.03, best[1] + 0.9 * k - 6.2 * k * k), best[2] + Math.sin(an) * sp * k); } a.needsUpdate = true; }
+  w.dust.forEach(function(m, n){ var a = tHash(n, 61), x = 18 - ((t * (2.6 + 3 * a) + n * 9.7) % 36), z = S.pz + 7 + ((n * 4.1 - S.pz + 1e4) % 58), s = 5 + 6 * tHash(n, 62); m.position.set(x, 1.1 + 2.0 * tHash(n, 63), z); m.scale.set(s * 2.0, s * 0.62, 1); m.material.opacity = 0.34 * W.intensity * Math.min(1, (18 - Math.abs(x)) / 6) * Math.min(1, (z - S.pz - 6) / 8); });
+}
 /* ===== v1.35: ACTORS IN THE LIGHT OF THE STAGE =====
    Every figure (Rei in all outfits, the escort, companions, enemies) is a
    flat picture. One shared material hook gives the picture the stage's
@@ -5044,325 +5176,20 @@ function makeGateBarrier(z){
      風塵 phases, visibility only, speedMul exactly 1 throughout.
    Everything is built into stageWorlds[11] (group hidden at the
    end); the globals are then pointed back at stage 1. */
-var sbSteelMat = new THREE.MeshLambertMaterial({color: 0x707880});
-var sbSteelDarkMat = new THREE.MeshLambertMaterial({color: 0x474e55});
-var sbConcMat = new THREE.MeshLambertMaterial({color: 0xb9bcbe});
-var sbConcDarkMat = new THREE.MeshLambertMaterial({color: 0x8d9094});
-var sbYellowMat = new THREE.MeshLambertMaterial({color: 0xd8a022});
-var sbTimberMat = new THREE.MeshLambertMaterial({color: 0x8a6a42});
-var sbBaseMat = new THREE.MeshLambertMaterial({color: 0x9aa4ac});
-var sbBaseDarkMat = new THREE.MeshLambertMaterial({color: 0x626c74});
-var sbFenceMat = new THREE.MeshLambertMaterial({color: 0x9fb2bc, transparent: true, opacity: 0.30, side: THREE.DoubleSide});
-var sbGroundTex = (function(){
-  var c = document.createElement('canvas'); c.width = 256; c.height = 256;
-  var g = c.getContext('2d');
-  g.fillStyle = '#a9abad'; g.fillRect(0, 0, 256, 256);
-  for (var i = 0; i < 1800; i++){
-    g.fillStyle = 'rgba(255,255,255,' + (Math.random() * 0.05) + ')';
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-    g.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.06) + ')';
-    g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-  }
-  g.strokeStyle = 'rgba(60,62,66,0.5)'; g.lineWidth = 2;
-  for (var k = 0; k <= 2; k++){
-    g.beginPath(); g.moveTo(0, k * 128); g.lineTo(256, k * 128); g.stroke();
-    g.beginPath(); g.moveTo(k * 128, 0); g.lineTo(k * 128, 256); g.stroke();
-  }
-  var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(5, 40); return t;
-})();
-var sbGroundMat = new THREE.MeshLambertMaterial({map: sbGroundTex});
-var sbHazardTex = (function(){
-  var c = document.createElement('canvas'); c.width = 128; c.height = 128;
-  var g = c.getContext('2d');
-  g.fillStyle = '#e8e4da'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = '#d8622a';
-  for (var d = -128; d < 256; d += 42){
-    g.beginPath(); g.moveTo(d, 128); g.lineTo(d + 64, 0); g.lineTo(d + 85, 0); g.lineTo(d + 21, 128); g.closePath(); g.fill();
-  }
-  var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(3, 1); return t;
-})();
-var sbHazardMat = new THREE.MeshLambertMaterial({map: sbHazardTex});
-var sbModuleTex = (function(){
-  var c = document.createElement('canvas'); c.width = 256; c.height = 128;
-  var g = c.getContext('2d');
-  g.fillStyle = '#7e97a8'; g.fillRect(0, 0, 256, 128);
-  for (var x = 0; x < 256; x += 16){
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x, 0, 3, 128);
-    g.fillStyle = 'rgba(255,255,255,0.13)'; g.fillRect(x + 3, 0, 2, 128);
-  }
-  g.fillStyle = '#2c3542'; g.fillRect(196, 26, 34, 44); // window
-  g.fillStyle = 'rgba(190,215,230,0.55)'; g.fillRect(199, 29, 12, 38);
-  g.strokeStyle = 'rgba(20,26,34,0.8)'; g.lineWidth = 3; g.strokeRect(20, 14, 44, 100); // door outline
-  var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-})();
-var sbModuleMat = new THREE.MeshLambertMaterial({map: sbModuleTex});
-/* a construction barrier — low cover (top 1.05) */
-function makeBarrier(x, z){
-  var g = new THREE.Group();
-  [-0.85, 0.85].forEach(function(lz){
-    var foot = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.18, 0.3), sbSteelDarkMat);
-    foot.position.set(0, 0.09, lz); g.add(foot);
-    var post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.75, 0.09), sbSteelMat);
-    post.position.set(0, 0.55, lz); g.add(post);
-  });
-  var panel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 2.3), sbHazardMat);
-  panel.position.y = 0.72; g.add(panel);
-  var rail = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 2.3), sbYellowMat);
-  rail.position.y = 1.05; g.add(rail);
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.5, 1.3, 0.28); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.3, hz:1.15, rot:0, kind:'barrier', type:'barrier',
-           cover:true, top:1.05, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* a stack of steel I-girders on timbers — low cover (top ~1.15) */
-function makeGirderStack(x, z){
-  var g = new THREE.Group();
-  [-0.95, 0.95].forEach(function(lz){
-    var timber = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.25), sbTimberMat);
-    timber.position.set(0, 0.06, lz); g.add(timber);
-  });
-  for (var b = 0; b < 3; b++){
-    var beam = new THREE.Group();
-    var web = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.26, 2.6), sbSteelMat);
-    beam.add(web);
-    [-0.16, 0.16].forEach(function(fy){
-      var fl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 2.6), sbSteelDarkMat);
-      fl.position.y = fy; beam.add(fl);
-    });
-    beam.position.set(b % 2 ? 0.05 : -0.04, 0.31 + b * 0.34, 0);
-    g.add(beam);
-  }
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.6, 1.45, 0.30); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.4, hz:1.3, rot:0, kind:'girder', type:'girder',
-           cover:true, top:1.15, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* a container module — TALL cover (top 2.6, blocks sight fully) */
-function makeModule(x, z){
-  var g = new THREE.Group();
-  var box = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 2.4), sbModuleMat);
-  box.position.y = 1.3; g.add(box);
-  var rim = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.12, 2.5), sbSteelDarkMat);
-  rim.position.y = 2.66; g.add(rim);
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.8, 1.4, 0.32); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.6, hz:1.2, rot:0, kind:'module', type:'module',
-           cover:true, top:2.6, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* a precast concrete block — mid cover (top 1.3) */
-function makeConcBlock(x, z){
-  var g = new THREE.Group();
-  var base = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.8, 2.2), sbConcMat);
-  base.position.y = 0.4; g.add(base);
-  var cap = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.5, 1.8), sbConcDarkMat);
-  cap.position.y = 1.05; g.add(cap);
-  g.position.set(x, 0, z); worldAdd(g);
-  var sh = blobShadow(0.65, 1.25, 0.30); sh.position.set(x, 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.5, hz:1.1, rot:0, kind:'block', type:'block',
-           cover:true, top:1.3, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
-}
-/* centre blocker 1: a bundle of long girders lying ACROSS the path (NOT a cover) */
-function makeGirderPile(z){
-  var g = new THREE.Group();
-  [-1.8, 1.8].forEach(function(lx){
-    var timber = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 1.7), sbTimberMat);
-    timber.position.set(lx, 0.07, 0); g.add(timber);
-  });
-  [[-0.3, 0.29], [0.3, 0.29], [0, 0.65]].forEach(function(bp){
-    var beam = new THREE.Group();
-    var web = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.24, 0.07), sbSteelMat);
-    beam.add(web);
-    [-0.15, 0.15].forEach(function(fy){
-      var fl = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.06, 0.4), sbSteelDarkMat);
-      fl.position.y = fy; beam.add(fl);
-    });
-    beam.position.set(0, bp[1], bp[0]); g.add(beam);
-  });
-  g.position.set(0, 0, z); worldAdd(g);
-  var sh = blobShadow(3.0, 0.8, 0.30); sh.position.set(0, 0.02, z); worldAdd(sh);
-  var o = {cx:0, cz:z, hx:2.8, hz:0.55, rot:0, kind:'girderpile', type:'girderpile',
-           cover:false, top:0.9, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:0, cz:z, rot:0}};
-  obstacles.push(o);
-  return o;
-}
-/* centre blocker 2: the tower crane's SUSPENDED LOAD — a girder
-   bundle hanging over the path on two cables (NOT a cover) */
-function makeCraneLoad(z){
-  var g = new THREE.Group();
-  [[-0.32, 1.05], [0.32, 1.05], [0, 1.39]].forEach(function(bp){
-    var beam = new THREE.Group();
-    var web = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.24, 0.07), sbSteelMat);
-    beam.add(web);
-    [-0.15, 0.15].forEach(function(fy){
-      var fl = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.06, 0.4), sbSteelDarkMat);
-      fl.position.y = fy; beam.add(fl);
-    });
-    beam.position.set(0, bp[1], bp[0]); g.add(beam);
-  });
-  [-1.9, 1.9].forEach(function(lx){
-    var cable = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 11.6, 5), sbSteelDarkMat);
-    cable.position.set(lx, 7.4, 0); g.add(cable);
-  });
-  g.position.set(0, 0, z); worldAdd(g);
-  var sh = blobShadow(2.8, 0.8, 0.30); sh.position.set(0, 0.02, z); worldAdd(sh);
-  var o = {cx:0, cz:z, hx:2.6, hz:0.6, rot:0, kind:'load', type:'load',
-           cover:false, top:1.6, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:0, cz:z, rot:0}};
-  obstacles.push(o);
-  return o;
-}
-/* a scaffolding tower beside the apron (scenery only) */
-function sbScaffold(x, z){
-  var g = new THREE.Group();
-  [[-0.8, -0.8], [0.8, -0.8], [-0.8, 0.8], [0.8, 0.8]].forEach(function(pt){
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6.4, 6), sbSteelMat);
-    pole.position.set(pt[0], 3.2, pt[1]); g.add(pole);
-  });
-  [3.1, 6.3].forEach(function(py){
-    var deck = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.1, 1.9), sbTimberMat);
-    deck.position.y = py; g.add(deck);
-  });
-  [1.55, 4.7].forEach(function(by){
-    [-0.8, 0.8].forEach(function(px){
-      var brace = new THREE.Mesh(new THREE.BoxGeometry(0.06, 2.6, 0.06), sbSteelDarkMat);
-      brace.position.set(px, by, 0); brace.rotation.z = 0.55; g.add(brace);
-    });
-  });
-  var crate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), sbYellowMat);
-  crate.position.set(0.3, 3.5, -0.2); g.add(crate);
-  g.position.set(x, 0, z); worldAdd(g);
-}
-/* a cable drum beside the apron (scenery only) */
-function sbDrum(x, z){
-  var g = new THREE.Group();
-  var core = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.8, 12), sbSteelDarkMat);
-  core.rotation.z = Math.PI / 2; core.position.y = 0.95; g.add(core);
-  [-0.45, 0.45].forEach(function(lx){
-    var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.09, 14), sbTimberMat);
-    disc.rotation.z = Math.PI / 2; disc.position.set(lx, 0.95, 0); g.add(disc);
-  });
-  g.position.set(x, 0, z); worldAdd(g);
-}
-/* a half-built tower frame in the distance (scenery only) */
-function sbFrame(x, z, h){
-  var g = new THREE.Group();
-  [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]].forEach(function(pt){
-    var pole = new THREE.Mesh(new THREE.BoxGeometry(0.35, h, 0.35), sbBaseDarkMat);
-    pole.position.set(pt[0], h / 2, pt[1]); g.add(pole);
-  });
-  for (var fy = h / 3; fy <= h + 0.1; fy += h / 3){
-    var slab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.3, 3.6), sbBaseMat);
-    slab.position.y = fy; g.add(slab);
-  }
-  g.position.set(x, 0, z); worldAdd(g);
-}
 (function buildElevator(){
   var w = stageWorlds[11];
   buildGroup = w.group; pathIdx = 11;
   obstacles = w.obstacles; covers = w.covers; enemies = w.enemies;
-  /* concrete apron with painted guide lines */
-  var ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 300), sbGroundMat);
-  ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, 82); worldAdd(ground);
-  [-3.45, 3.45].forEach(function(lx){
-    var line = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 290),
-      new THREE.MeshBasicMaterial({color: 0xd8b13c, transparent: true, opacity: 0.6}));
-    line.rotation.x = -Math.PI / 2; line.position.set(lx, 0.012, 82); worldAdd(line);
-  });
-  [-8.3, 8.3].forEach(function(lx){
-    var line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 290),
-      new THREE.MeshBasicMaterial({color: 0xdfe5ec, transparent: true, opacity: 0.4}));
-    line.rotation.x = -Math.PI / 2; line.position.set(lx, 0.012, 82); worldAdd(line);
-  });
-  var apron = new THREE.Mesh(new THREE.PlaneGeometry(17, 7), sbHazardMat);
-  apron.rotation.x = -Math.PI / 2; apron.position.set(0, 0.012, 196); worldAdd(apron);
-  /* site fence at |x| = 10.6 (outside the player clamp 8.55) */
-  [-1, 1].forEach(function(sd){
-    for (var fz = -6; fz <= 206; fz += 10){
-      var post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 0.09), sbSteelDarkMat);
-      post.position.set(sd * 10.6, 1.1, fz); worldAdd(post);
-    }
-    var panel = new THREE.Mesh(new THREE.PlaneGeometry(214, 1.9), sbFenceMat);
-    panel.rotation.y = Math.PI / 2; panel.position.set(sd * 10.6, 1.15, 100); worldAdd(panel);
-  });
-  /* scaffolding towers + cable drums along the apron */
-  sbScaffold(9.7, 22); sbScaffold(-9.7, 52); sbScaffold(9.7, 82);
-  sbScaffold(-9.7, 142); sbScaffold(9.7, 172);
-  sbDrum(-9.3, 35); sbDrum(9.3, 95); sbDrum(-9.3, 125); sbDrum(9.3, 165);
-  /* stacked site-office modules beyond the fence */
-  [[12.2, 66], [-12.2, 148]].forEach(function(ms){
-    for (var lvl = 0; lvl < 2; lvl++){
-      var mm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 2.4), sbModuleMat);
-      mm.position.set(ms[0], 1.3 + lvl * 2.62, ms[1]); worldAdd(mm);
-    }
-  });
-  /* half-built tower frames in the distance */
-  sbFrame(-17, 30, 12); sbFrame(17.5, 78, 15); sbFrame(-17.5, 132, 10); sbFrame(17, 176, 13);
-  /* the tower crane (scenery): tower at x = +12.8, z = 106.75, its
-     jib reaching over the centre path where the load hangs */
-  var craneG = new THREE.Group();
-  [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]].forEach(function(pt){
-    var pole = new THREE.Mesh(new THREE.BoxGeometry(0.16, 13, 0.16), sbYellowMat);
-    pole.position.set(pt[0], 6.5, pt[1]); craneG.add(pole);
-  });
-  for (var ry = 1.6; ry < 13; ry += 1.65){
-    [-0.7, 0.7].forEach(function(rz){
-      var railA = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.09, 0.12), sbYellowMat);
-      railA.position.set(0, ry, rz); craneG.add(railA);
-      var railB = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 1.55), sbYellowMat);
-      railB.position.set(rz, ry, 0); craneG.add(railB);
-    });
-  }
-  var cab = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.2, 1.3), sbSteelDarkMat);
-  cab.position.set(0, 13.5, 0); craneG.add(cab);
-  var jib = new THREE.Mesh(new THREE.BoxGeometry(16.5, 0.32, 0.45), sbYellowMat);
-  jib.position.set(-6, 13.9, 0); craneG.add(jib);
-  var cjib = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.28, 0.42), sbYellowMat);
-  cjib.position.set(3.4, 13.9, 0); craneG.add(cjib);
-  var cwt = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.6, 1.1), sbConcDarkMat);
-  cwt.position.set(5.4, 13.1, 0); craneG.add(cwt);
-  var apex = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.8, 0.18), sbYellowMat);
-  apex.position.set(0, 14.9, 0); craneG.add(apex);
-  craneG.position.set(12.8, 0, 106.75); worldAdd(craneG);
-  /* THE LANDMARK: the space elevator base past the goal, and the
-     ribbon climbing out of its crown into the sky */
-  var base1 = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 16), sbBaseMat);
-  base1.position.set(0, 4.5, 224); worldAdd(base1);
-  var base2 = new THREE.Mesh(new THREE.BoxGeometry(13, 7, 10), sbBaseDarkMat);
-  base2.position.set(0, 12.5, 224); worldAdd(base2);
-  var crown = new THREE.Mesh(new THREE.BoxGeometry(6.5, 5, 6.5), sbBaseMat);
-  crown.position.set(0, 18.5, 224); worldAdd(crown);
-  [-2.6, 2.6].forEach(function(lx){
-    var guide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 7, 0.1),
-      new THREE.MeshBasicMaterial({color: 0x9fd8e8}));
-    guide.position.set(lx, 4.5, 215.9); worldAdd(guide);
-  });
-  var ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.7, 320, 0.16),
-    new THREE.MeshBasicMaterial({color: 0xe6eef5, transparent: true, opacity: 0.55, fog: false}));
-  ribbon.position.set(0, 181, 224); worldAdd(ribbon);
-  var climber = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.6, 1.0), sbYellowMat);
-  climber.position.set(0, 46, 224); worldAdd(climber);
+  /* v1.40: apron, earthworks, scaffolds, cranes, gate house, tower and sky come from TERRAIN[11] */
   /* cover chains: 9.5 m rhythm, 21 per lane (the stage 9 skeleton).
      7-slot pattern [barrier, girder, barrier, module, block, girder,
      barrier] -> per chain 9 barriers / 6 girders / 3 modules / 3 blocks. */
   var sbPattern = ['barrier', 'girder', 'barrier', 'module', 'block', 'girder', 'barrier'];
   function sbCover(kind, x, z){
-    if (kind === 'barrier') makeBarrier(x, z);
-    else if (kind === 'girder') makeGirderStack(x, z);
-    else if (kind === 'module') makeModule(x, z);
-    else makeConcBlock(x, z);
+    if (kind === 'barrier') siBarrier(x, z);
+    else if (kind === 'girder') siGirder(x, z);
+    else if (kind === 'module') siModule(x, z);
+    else siBlock(x, z);
   }
   function placeSbChain(x, z0){
     for (var k = 0; k < 21; k++) sbCover(sbPattern[k % 7], x, z0 + 9.5 * k);
@@ -5374,8 +5201,8 @@ function sbFrame(x, z, h){
   })(); // centre flanks: z = 7, 16.5, ..., 197 (SECOND's route)
   /* three centre blockers (plain obstacles, NOT covers), each in a
      centre cover gap and >= 10 m (euclidean) from every enemy */
-  makeGirderPile(58.3);                                    // girder bundle across the path
-  makeCraneLoad(106.75);                                   // the crane's suspended load
+  siPile(58.3);                                    // girder bundle across the path
+  siLoad(106.75);                                   // the crane's suspended load
   addCar(0, 154.5, 'truck', Math.PI / 2, false, 0xd8a022); // parked construction truck
   /* goal gate at z = 200: gold posts + bar before the elevator base */
   [-1, 1].forEach(function(sd){
