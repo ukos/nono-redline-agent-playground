@@ -108,6 +108,31 @@
   #confirm{z-index:40;background:rgba(3,5,9,.94)}
   #confirmmsg{font-size:15px;color:#e8ecf4}
   #confirm .startbtns{margin-top:22px;margin-bottom:0}
+  /* v1.36 */
+  .endbtns{display:flex;flex-direction:column;gap:10px;width:min(82%,340px);margin-top:22px}
+  .endbtns .widebtn{text-align:center;border-radius:999px;padding:14px 16px}
+  .widebtn.main{border-color:#ffd257;color:#ffd257;background:rgba(255,210,87,.14)}
+  .scard.next{border-color:#ffd257;background:rgba(255,210,87,.13)}
+  #stage{background:rgba(3,5,9,.92);box-sizing:border-box;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+  #stage .otitle{font-size:15px;letter-spacing:2px}
+  #stage>*{flex-shrink:0}
+  #stage:not(.hidden) ~ #gearbtn{top:calc(6px + env(safe-area-inset-top))}
+  @media (orientation:landscape) and (max-height:560px){
+    .overlay{box-sizing:border-box;padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+    #start{flex-direction:row;gap:3%}
+    #start img{width:auto;max-width:56%;max-height:86%}
+    #start .startbtns{width:min(34%,320px);margin:0}
+    #start ~ #gearbtn{right:calc(10px + env(safe-area-inset-right))}
+    .version{right:calc(12px + env(safe-area-inset-right))}
+    .sgrid{display:grid;grid-template-columns:1fr 1fr;width:min(100%,760px)}
+    .ogrid{grid-template-columns:repeat(4,1fr);width:min(100%,680px)}
+    .ocard img{height:112px}
+    #startcut img{height:46vh}
+    #clear,#over{flex-flow:column wrap;align-content:center;column-gap:36px}
+    #clear img.cheight{height:min(74vh,260px);margin:0}
+    #clear .endbtns,#over .endbtns{width:300px}
+    #settings{justify-content:flex-start;overflow-y:auto;padding-top:14px}
+  }
   .version{position:absolute;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));font-size:11px;letter-spacing:1px;color:#ffe9c9}
   /* cut-ins (v1) */
   #startcut{z-index:8;background:rgba(3,5,9,.90)}
@@ -136,7 +161,7 @@
       <button id="startbtn" class="widebtn" type="button">はじめる</button>
       <button id="continuebtn" class="widebtn" type="button">つづける</button>
     </div>
-    <div class="version">REDLINE AGENT prototype v1.35</div>
+    <div class="version">REDLINE AGENT prototype v1.36</div>
   </div>
   <div id="confirm" class="overlay hidden">
     <div class="otitle" id="confirmtitle">確認 1 / 3</div>
@@ -172,12 +197,12 @@
     <img id="clearimg" class="cheight" src="assets/rei-outfits/frames/o1-clear.png" alt="クリア">
     <div class="big" style="color:#ffd257">MISSION CLEAR</div>
     <div class="sub" id="clearinfo"></div>
-    <div class="tap">タップでもう一度</div>
+    <div class="endbtns"><button id="nextbtn" class="widebtn main" type="button">次のステージへ</button><button id="clearlist" class="widebtn" type="button">ステージ一覧へ</button></div>
   </div>
   <div id="over" class="overlay hidden">
     <div class="big" style="color:#ff5b6a">MISSION FAILED</div>
     <div class="sub" id="oversub">エージェントは倒れた…</div>
-    <div class="tap">タップで最初から</div>
+    <div class="endbtns"><button id="retrybtn" class="widebtn main" type="button">もう一度挑む</button><button id="overlist" class="widebtn" type="button">ステージ一覧へ</button></div>
   </div>
   <div id="gearbtn" title="設定">⚙</div>
   <div id="settings" class="overlay hidden">
@@ -279,12 +304,41 @@ function dashLaneOk(){ return true; }
 var app = document.getElementById('app');
 /* v1.29: a page opened in the background can report a visual viewport of 0 */
 function viewSize(){ var v = window.visualViewport; return v && v.width > 1 && v.height > 1 ? [v.width, v.height] : [window.innerWidth, window.innerHeight]; }
+/* v1.36: after a rotation the iOS home-screen app can keep reporting a
+   viewport pushed down by the status bar's height (about 47 pt). The
+   picture then sits lower than the place touches are matched against,
+   so a tap lands one menu row off. Nothing here can zoom or scroll, so
+   an offset at scale 1 is always stale: make the page really scroll by
+   one pixel and back, which makes the browser measure itself again. */
+var vpFix = { tries: 0, t: 0 };
+function vpStale(){ var v = window.visualViewport; return !!v && Math.abs(v.scale - 1) < 0.02 && (Math.abs(v.offsetTop) > 0.9 || Math.abs(v.offsetLeft) > 0.9 || Math.abs(window.pageYOffset) > 0.9); }
+function vpRepair(){
+  if (vpFix.t || !vpStale()) return;
+  vpFix.t = setTimeout(function(){
+    vpFix.t = 0; if (!vpStale()){ vpFix.tries = 0; fit(); return; }
+    var d = document.documentElement, b = document.body; vpFix.tries++;
+    d.style.overflow = b.style.overflow = 'auto'; d.style.height = b.style.height = 'calc(100% + 80px)'; window.scrollTo(0, 2);
+    requestAnimationFrame(function(){ window.scrollTo(0, 0); d.scrollTop = b.scrollTop = 0; requestAnimationFrame(function(){
+      d.style.overflow = b.style.overflow = d.style.height = b.style.height = ''; window.scrollTo(0, 0); fit();
+      if (!vpStale()){ vpFix.tries = 0; return; }
+      if (vpFix.tries < 5){ vpRepair(); return; }
+      vpReload();
+    }); });
+  }, 120);
+}
+/* last resort, menus only: a fresh page always measures itself correctly; it reopens on the same menu */
+function vpReload(){
+  if (typeof S === 'undefined' || !S || (S.phase !== 'start' && S.phase !== 'stage')) return;
+  try { if (Date.now() - (+sessionStorage.getItem('rla_vp') || 0) < 60000) return; sessionStorage.setItem('rla_vp', Date.now()); if (S.phase === 'stage') sessionStorage.setItem('rla_menu', 'stage'); } catch (e) { return; }
+  location.reload();
+}
+window.addEventListener('orientationchange', function(){ vpFix.tries = 0; [80, 350, 900].forEach(function(ms){ setTimeout(function(){ fit(); vpRepair(); }, ms); }); });
 function fit(){
   var vv = window.visualViewport;
   var w = viewSize()[0], h = viewSize()[1];
   var ox = vv ? vv.offsetLeft : 0, oy = vv ? vv.offsetTop : 0;
   app.style.width = w+'px'; app.style.height = h+'px';
-  app.style.transform = 'translate('+ox+'px,'+oy+'px)';
+  app.style.transform = 'translate('+ox+'px,'+oy+'px)'; if (vpStale()) vpRepair();
   if (renderer){ renderer.setSize(w,h); camera.aspect = w/h; camera.updateProjectionMatrix(); }
 }
 if (window.visualViewport){ visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
@@ -6212,7 +6266,7 @@ function damagePlayer(fromRocket){
     S.phase = 'over';
     playSfx('fail', { vol: 0.9 }); // v1.25: mission failed
     document.getElementById('oversub').textContent = 'エージェントは倒れた…'; // v1.18: the fail line names who fell (SECOND has his own)
-    document.getElementById('over').classList.remove('hidden');
+    document.getElementById('over').classList.remove('hidden'); showEnd();
   }
   updateHUD();
 }
@@ -6687,7 +6741,7 @@ var lastTouchEndT = 0;
 function gestureRoute(dx, dy, isTap){
   if (settingsOpen || equipOpen) return; // v1.7: menus own the input while open
   if (S.phase === 'start') return; // v1.24: the title screen is inert to gestures — only its はじめる button advances
-  if (S.phase !== 'play'){ tapToStart(); return; }
+  if (S.phase !== 'play') return; // v1.36: menus and end screens have their own buttons
   if (droneActive()){ endDrone(); playSfx('ui_close', { vol: 0.45 }); return; } // v1.7: any gesture ends the drone view early; v1.25: ...with the drone's return sound
   if (isTap) return; // tap: no action in play
   if (Math.abs(dx) > Math.abs(dy)) onSwipe(dx > 0 ? 'right' : 'left');
@@ -7036,17 +7090,30 @@ function pressStart(){
   if (hasSaveData()) openConfirm();
   else startFromTitle();
 }
-function tapToStart(){
-  if (S.phase === 'clear' || S.phase === 'over'){
-    document.getElementById('clear').classList.add('hidden');
-    document.getElementById('over').classList.add('hidden');
-    hideLaser(); resetState();
-    document.getElementById('start').classList.remove('hidden');
-    S.phase = 'start';
-    refreshTitleButtons(); // v1.24: a clear may have just created save data
-  }
-  /* 'outfit', 'stage' and 'cutin' phases: taps do nothing (cards / timer drive the flow) */
+/* v1.36: the end screens are left only through their own buttons. They
+   used to answer any touch, so the finger still swiping across the goal
+   line dismissed MISSION CLEAR at once and dropped the player on the title. */
+var endShownAt = 0;
+function endReady(){ return (S.phase === 'clear' || S.phase === 'over') && performance.now() - endShownAt > 500; }
+function leaveEnd(go){ // go: a stage index to play now, or null for the stage list
+  if (!endReady()) return;
+  var focus = S.phase === 'clear' ? Math.min(STAGES.length - 1, curStage + 1) : curStage;
+  playSfx('ui_click', { vol: 0.8 });
+  document.getElementById('clear').classList.add('hidden');
+  document.getElementById('over').classList.add('hidden');
+  hideLaser(); resetState(); S.outfit = curOutfit + 1; applyOutfitSprite();
+  refreshTitleButtons(); buildStageCards(); S.phase = 'stage';
+  if (go !== null && go < progress.unlocked && STAGES[go].playable){ selectStage(go); return; }
+  document.getElementById('stage').classList.remove('hidden');
+  var card = document.querySelector('.scard[data-stage="' + focus + '"]');
+  if (card){ card.classList.add('next'); if (card.scrollIntoView) card.scrollIntoView({ block: 'nearest' }); }
 }
+function showEnd(){ // called as either screen appears
+  endShownAt = performance.now();
+  var n = curStage + 1, b = document.getElementById('nextbtn'); b.style.display = n < STAGES.length ? '' : 'none';
+  if (n < STAGES.length) b.textContent = '次のステージへ：' + STAGES[n].name;
+}
+[['nextbtn', function(){ leaveEnd(curStage + 1); }], ['retrybtn', function(){ leaveEnd(curStage); }], ['clearlist', function(){ leaveEnd(null); }], ['overlist', function(){ leaveEnd(null); }]].forEach(function(q){ var el = document.getElementById(q[0]), armed = false; isolate(el); (window.PointerEvent ? ['pointerdown'] : ['touchstart']).forEach(function(t){ el.addEventListener(t, function(){ armed = true; }, { passive: true }); }); el.addEventListener('click', function(ev){ var ok = armed || ev.detail === 0; armed = false; if (ok) q[1](); }); }); // the press itself must begin on the button: a finger already down from the run does not count
 window.addEventListener('keydown', function(ev){
   if (ev.repeat) return;
   var k = ev.key;
@@ -7056,7 +7123,7 @@ window.addEventListener('keydown', function(ev){
   if (S.phase !== 'play'){
     if (S.phase === 'outfit' && k >= '1' && k <= '4'){ selectOutfit(parseInt(k, 10) - 1); return; }
     if (S.phase === 'stage' && k === '1'){ selectStage(0); return; }
-    if ((k===' ' || k==='Enter') && (S.phase === 'clear' || S.phase === 'over')) tapToStart(); // v1.24: on the title screen Space/Enter act only through the focused はじめる button itself
+    if ((k===' ' || k==='Enter') && (S.phase === 'clear' || S.phase === 'over')){ ev.preventDefault(); leaveEnd(S.phase === 'over' ? curStage : curStage + 1 < STAGES.length ? curStage + 1 : null); }
     return;
   }
   if (k==='ArrowUp' || k==='w' || k==='W') onSwipe('up');
@@ -7484,7 +7551,7 @@ function damageSecond(){
     S.phase = 'over';
     playSfx('fail', { vol: 0.9 }); // v1.25: the escort is down — mission failed
     document.getElementById('oversub').textContent = 'SECONDが倒れた';
-    document.getElementById('over').classList.remove('hidden');
+    document.getElementById('over').classList.remove('hidden'); showEnd();
     hideLaser();
     syncSecondSprite();
   } else {
@@ -7688,7 +7755,7 @@ function loop(){
       document.getElementById('clearinfo').innerHTML =
         'ゴール到達！<br>撃破 ' + S.kills + ' / ' + enemies.length + '（全滅は任意目標）<br>残りライフ ' + S.life +
         (reward ? '<br>報酬：' + ITEMS[reward].name + 'を入手！' : '');
-      document.getElementById('clear').classList.remove('hidden');
+      document.getElementById('clear').classList.remove('hidden'); showEnd();
       hideLaser();
     }
     if ((S.time*2|0) !== ((S.time-dt)*2|0)) updateHUD();
@@ -9640,6 +9707,7 @@ fit();
 buildStageCards(); // v1.7: stage cards are built by a function now (progress-aware)
 resetState();
 applyOutfitSprite(); // v1.24: the saved outfit (if any) is live from boot — つづける resumes with it
+try { if (sessionStorage.getItem('rla_menu') === 'stage'){ sessionStorage.removeItem('rla_menu'); setTimeout(continueFromTitle, 0); } } catch (e) {} // v1.36: see vpReload
 activateStage(0); // v1.31: the title's backdrop is the finished street
 S.phase = 'start'; // v1.1: logo start screen comes first
 loop();
