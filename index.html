@@ -137,7 +137,7 @@
       <button id="startbtn" class="widebtn" type="button">はじめる</button>
       <button id="continuebtn" class="widebtn" type="button">つづける</button>
     </div>
-    <div class="version">REDLINE AGENT prototype v1.26</div>
+    <div class="version">REDLINE AGENT prototype v1.27</div>
   </div>
   <div id="confirm" class="overlay hidden">
     <div class="otitle" id="confirmtitle">確認 1 / 3</div>
@@ -297,8 +297,9 @@ var camera = new THREE.PerspectiveCamera(58, 1, 0.1, 300);
 var renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2));
 app.insertBefore(renderer.domElement, app.firstChild);
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; // v1.27: used only by stages in TERRAIN (no other light casts)
 var hemi = new THREE.HemisphereLight(0xbdd0ff, 0x1a1410, 0.95); scene.add(hemi);
-var sun = new THREE.DirectionalLight(0xffd9a0, 0.85); sun.position.set(-18, 30, -10); scene.add(sun);
+var sun = new THREE.DirectionalLight(0xffd9a0, 0.85); sun.position.set(-18, 30, -10); scene.add(sun); scene.add(sun.target);
 
 /* ===== v1.11: per-stage worlds =====
    Each stage owns a THREE.Group (all of its scenery / cover / enemy
@@ -328,9 +329,9 @@ newStageWorld({ bg: 0x2e4d2a, fogNear: 24, fogFar: 82,           // stage 2: day
 newStageWorld({ bg: 0xa08b6d, fogNear: 24, fogFar: 82,           // stage 3: dusty war-torn town, hazy daylight
                 hemiSky: 0xf0e2c8, hemiGround: 0x77694f, hemiInt: 1.05,
                 sunCol: 0xffdfae, sunInt: 1.0, sunPos: [10, 32, -8] });
-newStageWorld({ bg: 0xd8bd8f, fogNear: 26, fogFar: 90,           // stage 4: bright desert daylight
-                hemiSky: 0xfff3d6, hemiGround: 0xb08d55, hemiInt: 1.15,
-                sunCol: 0xffe9bb, sunInt: 1.15, sunPos: [16, 36, -8] });
+newStageWorld({ bg: 0xcfae82, fogNear: 26, fogFar: 90,           // stage 4: late-afternoon desert (v1.27: low side sun, cool sky fill — the old values burned the sand out to flat yellow)
+                hemiSky: 0xb9c2d6, hemiGround: 0x9a7048, hemiInt: 0.80,
+                sunCol: 0xffdcaa, sunInt: 1.02, sunPos: [24, 24, 15] });
 newStageWorld({ bg: 0xe8dcbc, fogNear: 26, fogFar: 88,           // stage 5: Middle-Eastern old town, harsh hazy daylight
                 hemiSky: 0xfff6dd, hemiGround: 0xb59a6a, hemiInt: 1.15,
                 sunCol: 0xfff2cf, sunInt: 1.3, sunPos: [12, 38, -6] });
@@ -666,6 +667,7 @@ function activateStage(i){
   hemi.color.set(env.hemiSky); hemi.groundColor.set(env.hemiGround); hemi.intensity = env.hemiInt;
   sun.color.set(env.sunCol); sun.intensity = env.sunInt;
   sun.position.set(env.sunPos[0], env.sunPos[1], env.sunPos[2]);
+  terrainActivate(i); // v1.27
   resetSecond(); // v1.18: the escort (if this stage has one) starts from its first cover
 }
 
@@ -1842,6 +1844,416 @@ function makeCollapseBlocker(x, z){
   obstacles = stageWorlds[0].obstacles; covers = stageWorlds[0].covers; enemies = stageWorlds[0].enemies;
 })();
 
+/* ===== v1.27: SCULPTED TERRAIN (nono-games-docs/terrain-3d-standards.md) =====
+   The RULES (lanes, footprints, groundY / terrainBlockPoint) are never
+   read from, or changed by, anything in this block: it only draws.
+   A stage opts in with an entry in TERRAIN; a stage without one keeps
+   its old look untouched, so stages move over one at a time.
+   - one curved ground surface per stage (built the first time the
+     stage is opened, so the title screen does not wait for it);
+   - in the playable strip the surface stays within 0.05 m BELOW
+     groundY(z): nothing walks on a height the rules do not know;
+     cover footprints (nobody stands there) carry small sand drifts;
+   - outside |x| = 10 the surface is free: dunes and stepped mesas. */
+var TERRAIN = {
+  3: { half: 62, inner: 9.0, outerFrom: 10.5,
+       sandA: 0xb98a55, sandB: 0xd2a56c, pan: 0xa98560, rockTint: 0xe8c8a0,
+       mesaH: 12.5, duneH: 2.6, skyTop: 0x7f8fa0, skyMid: 0xd9b98a, haze: 0xd2b081,
+       shadow: { back: 16, ahead: 58, half: 34, step: 8 } }
+};
+/* --- noise: a seeded hash for the shapes, one 256 px image for the shader --- */
+function tHash(x, y){ var h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+function tNoise(x, y){
+  var xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi;
+  u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+  var a = tHash(xi, yi), b = tHash(xi + 1, yi), c = tHash(xi, yi + 1), d = tHash(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function tStep(a, b, v){ return smooth01((v - a) / (b - a)); }
+var tNoiseTex = (function(){
+  var n = 256, d = new Uint8Array(n * n * 4);
+  for (var i = 0; i < n * n; i++) for (var k = 0; k < 4; k++) d[i * 4 + k] = tHash(i % n + k * 911, (i / n | 0) + k * 577) * 255;
+  var t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+})();
+var tImages = {};
+function tImage(name){
+  if (tImages[name]) return tImages[name];
+  var t = new THREE.TextureLoader().load('assets/terrain/' + name + '.jpg');
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 2;
+  return (tImages[name] = t);
+}
+['field_clay', 'field_strata', 'field_redrock'].forEach(tImage); // fetched behind the title screen, ready before a stage opens
+/* a 4-tap smooth shadow in place of three's 17-tap one */
+var tShadowChunk = (function(){
+  var c = THREE.ShaderChunk.shadowmap_pars_fragment, a = c.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = c.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )');
+  if (a < 0 || b < 0) return c;
+  return c.slice(0, a) + ['#if defined( SHADOWMAP_TYPE_PCF )', 'vec2 tx = vec2(1.0) / shadowMapSize, sf = fract(shadowCoord.xy * shadowMapSize - 0.5), sb = (floor(shadowCoord.xy * shadowMapSize - 0.5) + 0.5) * tx;',
+    'shadow = mix(mix(texture2DCompare(shadowMap, sb, shadowCoord.z), texture2DCompare(shadowMap, sb + vec2(tx.x, 0.0), shadowCoord.z), sf.x),',
+    ' mix(texture2DCompare(shadowMap, sb + vec2(0.0, tx.y), shadowCoord.z), texture2DCompare(shadowMap, sb + tx, shadowCoord.z), sf.x), sf.y);', ''].join('\n') + c.slice(b);
+})();
+/* --- one material family. kind: 'floor' (sand only — the cheap one that
+   fills the screen), 'wall' (sand + layered rock by slope), 'rock'
+   (free-standing rock, sand at its foot and on its ledges), 'rust' --- */
+function terrainMaterial(cfg, kind, opt){
+  var m = new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x000000, shininess: 1, side: kind === 'rust' ? THREE.DoubleSide : THREE.FrontSide });
+  var ground = kind === 'floor' || kind === 'wall', rocky = kind === 'wall' || kind === 'rock';
+  m.onBeforeCompile = function(sh){
+    var U = sh.uniforms;
+    U.tN = { value: tNoiseTex }; U.tClay = { value: tImage('field_clay') };
+    U.cA = { value: new THREE.Color(cfg.sandA) }; U.cB = { value: new THREE.Color(cfg.sandB) }; U.cPan = { value: new THREE.Color(cfg.pan) };
+    if (rocky){ U.tStrata = { value: tImage('field_strata') }; U.tRed = { value: tImage('field_redrock') }; U.cRock = { value: new THREE.Color(cfg.rockTint) }; }
+    if (kind === 'rust') U.cBody = { value: new THREE.Color(opt.body) };
+    sh.vertexShader = (ground ? 'attribute float ao; varying float vAo;\n' : '') + 'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' +
+      sh.vertexShader.replace('#include <begin_vertex>', ['#include <begin_vertex>',
+        'vec4 tw = vec4(transformed, 1.0); vec3 tn = objectNormal;',
+        '#ifdef USE_INSTANCING', 'tw = instanceMatrix * tw; tn = mat3(instanceMatrix) * tn;', '#endif',
+        'vLy = (mat3(modelMatrix) * transformed).y; vWp = (modelMatrix * tw).xyz; vWn = normalize(mat3(modelMatrix) * tn);',
+        ground ? 'vAo = ao;' : ''].join('\n'));
+    var f = [
+      'vec3 gn = normalize(vWn); vec3 vd = vWp - cameraPosition; float dist = length(vd);',
+      'vec4 n1 = texture2D(tN, vWp.xz * 0.0011), n2 = texture2D(tN, vWp.xz * 0.013 + 0.37);',
+      kind !== 'floor' ? '' : 'vec3 cl = texture2D(tClay, vWp.xz * 0.23 + n2.rg * 0.05).rgb; float clL = dot(cl, vec3(0.4)) * 1.15;',
+      'vec3 col = mix(cA, cB, clamp(n1.r * 0.7 + n2.g * 0.6 - 0.15, 0.0, 1.0));',
+      'float grain = texture2D(tN, vWp.xz * 0.11).b; col *= 0.93 + 0.14 * grain;',
+      'float n3 = texture2D(tN, vWp.xz * 0.034).r; float hgt = 0.0; vec2 rip = vec2(0.0);'];
+    if (ground) f.push(
+      /* wind ripples: long wavy lines, patchy, faded out with distance before they can shimmer */
+      'float far1 = 1.0 - smoothstep(16.0, 46.0, dist);',
+      'float ph = vWp.z * 11.0 + vWp.x * 3.4 + (n2.r - 0.5) * 7.0 + (n1.g - 0.5) * 34.0;',
+      'float rm = smoothstep(0.34, 0.62, n1.b * 0.6 + n2.b * 0.4) * far1;',
+      'float s1 = sin(ph + 0.5 * sin(ph));',
+      /* hard pan: the trodden middle line, where the crust shows through */
+      kind === 'floor' ? 'float pan = (1.0 - smoothstep(1.0, 3.1, abs(vWp.x) + (n2.a - 0.5) * 3.2)) * smoothstep(0.36, 0.6, n2.r * 0.5 + n1.a * 0.5); rm *= 1.0 - pan;' : '',
+      'rip = vec2(3.4, 11.0) * 0.019 * cos(ph) * rm; col *= 1.0 + 0.055 * s1 * rm;',
+      kind === 'floor' ? 'col = mix(col, cPan * (0.35 + 1.25 * clL), pan * 0.85); hgt = clL * 0.030 * pan * far1;' : '');
+    if (rocky) f.push(
+      'vec2 suv = abs(gn.x) > abs(gn.z) ? vWp.zy : vWp.xy;',
+      kind === 'wall' ? 'float ks = 0.085;' : 'float ks = 0.30;',
+      'vec3 st = texture2D(tStrata, suv * vec2(ks * 0.6, ks) + vec2(0.0, n1.r * 0.25)).rgb, rd = texture2D(tRed, suv * ks * 1.35 + vec2(0.31, n1.g * 0.2)).rgb;',
+      'float band = texture2D(tN, vec2(0.5, vWp.y * 0.0065 + n1.b * 0.02)).r;',
+      'vec3 rk = mix(st * 1.18, rd * vec3(0.95, 1.0, 1.02), smoothstep(0.30, 0.70, band) * 0.75) * cRock;',
+      'rk *= 0.86 + 0.28 * texture2D(tN, suv * vec2(0.055, 0.004)).g;', /* rain and wind streaks down the face */
+      kind === 'wall' ? 'float sandy = smoothstep(0.70, 0.86, gn.y + (n2.g - 0.5) * 0.22);'
+                      : 'float sandy = max(smoothstep(0.80, 0.97, gn.y + (n3 - 0.5) * 0.30) * 0.85, 1.0 - smoothstep(0.02, 0.26, vLy + (n2.g - 0.5) * 0.25));',
+      'float rl = dot(rk, vec3(0.4)); col = mix(rk, col, sandy); rip *= sandy; hgt = mix(rl * ' + (kind === 'wall' ? '0.55' : '0.11') + ' * (1.0 - smoothstep(30.0, 80.0, dist)), hgt, sandy);');
+    if (kind === 'rust') f.push(
+      'vec4 r1 = texture2D(tN, (vWp.xy + vWp.zz * 0.7) * 0.006), r2 = texture2D(tN, (vWp.zy + vWp.xx * 0.5) * 0.045);',
+      'float ru = smoothstep(0.30, 0.62, r1.r * 0.45 + r2.g * 0.25 + 0.34 * (1.0 - smoothstep(0.35, 1.05, vLy))); vec3 rust = mix(vec3(0.36, 0.19, 0.11), vec3(0.52, 0.30, 0.17), r2.r);',
+      'vec3 bd = mix(cBody, rust, ru); bd *= 0.80 + 0.32 * r2.b; bd = mix(bd, vec3(0.13, 0.10, 0.085), smoothstep(0.35, 0.80, r1.b) * smoothstep(0.55, 1.05, vLy) * 0.55);',
+      'float ds = max(smoothstep(0.80, 0.98, gn.y) * (0.30 + 0.45 * smoothstep(0.30, 0.70, n3)), 1.0 - smoothstep(0.02, 0.30, vLy + (r2.g - 0.5) * 0.25)); col = mix(bd, col, ds);');
+    if (ground) f.push('col *= vAo;');
+    f.push('diffuseColor.rgb = col;');
+    sh.fragmentShader = 'uniform sampler2D tN, tClay; uniform vec3 cA, cB, cPan;\n' + (ground ? 'varying float vAo;\n' : '') +
+      (rocky ? 'uniform sampler2D tStrata, tRed; uniform vec3 cRock;\n' : '') + (kind === 'rust' ? 'uniform vec3 cBody;\n' : '') +
+      'varying vec3 vWp; varying vec3 vWn; varying float vLy;\n' +
+      sh.fragmentShader.replace('#include <map_fragment>', f.join('\n'))
+        .replace('#include <lights_phong_pars_fragment>', THREE.ShaderChunk.lights_phong_pars_fragment.replace(/reflectedLight\.directSpecular \+=[^;]*;/, '')) // nothing here shines
+        .replace('#include <shadowmap_pars_fragment>', tShadowChunk)
+        .replace('#include <normal_fragment_maps>', [
+          'if (rip.x != 0.0 || rip.y != 0.0) normal = normalize(normal - mat3(viewMatrix) * vec3(rip.x, 0.0, rip.y));',
+          rocky || ground ? '{ vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition), r1a = cross(sY, normal), r2a = cross(normal, sX); float dt = dot(sX, r1a); vec3 gr = sign(dt) * (dFdx(hgt) * r1a + dFdy(hgt) * r2a); normal = normalize(abs(dt) * normal - gr * 0.8); }' : ''].join('\n'));
+  };
+  m.customProgramCacheKey = function(){ return 'terrain-' + kind; };
+  m.extensions = { derivatives: true };
+  return m;
+}
+/* --- the ground surface --- */
+function outerRelief(cfg, x, z){ // height added to groundY beyond the lanes
+  var ax = Math.abs(x);
+  if (ax <= cfg.outerFrom) return 0;
+  var sd = x < 0 ? 57 : 0;
+  var jx = ax + (tNoise(z * 0.31 + sd, ax * 0.31) - 0.5) * 3.4 + (tNoise(z * 0.95, ax * 0.95 + sd) - 0.5) * 1.1;
+  var jz = z + (tNoise(ax * 0.31, z * 0.31 + 90 + sd) - 0.5) * 3.4;
+  var t = tStep(cfg.outerFrom, cfg.outerFrom + 9, ax);
+  /* dunes: a gentle windward back and a sharper lee edge */
+  var dp = (z * 0.052 + ax * 0.03 + tNoise(z * 0.03 + sd, ax * 0.05) * 1.5); dp -= Math.floor(dp);
+  var dune = dp < 0.72 ? smooth01(dp / 0.72) : 1 - smooth01((dp - 0.72) / 0.28);
+  var h = t * (dune * cfg.duneH + tNoise(x * 0.09, z * 0.09) * 1.6);
+  /* mesas: islands of a low noise, pushed up in three cliff steps */
+  var m = tNoise(jx * 0.050 + sd, jz * 0.040 + sd * 1.3) * 0.72 + tNoise(jx * 0.12 + sd, jz * 0.12) * 0.28 + Math.min(0.30, (ax - 14) * 0.0115);
+  var k = tStep(12.5, 16, jx);
+  var top = tStep(0.560, 0.590, m) * 0.34 + tStep(0.625, 0.655, m) * 0.36 + tStep(0.705, 0.735, m) * 0.30;
+  top += (tNoise(jx * 0.9, jz * 0.9) - 0.5) * 0.10 * Math.min(1, top * 4);
+  return h * (1 - 0.5 * Math.min(1, top * 2)) + k * cfg.mesaH * top * (0.86 + 0.28 * tNoise(x * 0.05, z * 0.05 + 7)) + k * tStep(0.40, 0.56, m) * 1.5;
+}
+function footprintGap(o, x, z){ var l = toLocal(o, x, z); return Math.hypot(Math.max(0, Math.abs(l[0]) - o.hx), Math.max(0, Math.abs(l[1]) - o.hz)); }
+function terrainHeight(w, cfg, x, z, near){
+  var y = w.heightAt ? w.heightAt(z) : 0;
+  var ax = Math.abs(x);
+  if (ax > cfg.outerFrom) return y + outerRelief(cfg, x, z);
+  y -= 0.05 * tNoise(x * 0.8 + 11, z * 0.8);
+  for (var i = 0; i < near.length; i++){ var d = footprintGap(near[i], x, z); if (d < 0.12) y += 0.16 * (1 - d / 0.12); }
+  return y;
+}
+function buildTerrainGround(w, cfg){
+  var xs = [], x, z0 = -36, z1 = P.STREET_LEN + 96, dz = 0.6;
+  for (x = 0; x < cfg.inner; x += 0.36) xs.push(x);
+  for (var st = 0.45; x < cfg.half; x += st, st = Math.min(1.5, st + 0.016)) xs.push(x);
+  xs = xs.slice(1).reverse().map(function(v){ return -v; }).concat(xs);
+  var nx = xs.length, nz = Math.round((z1 - z0) / dz) + 1, H = new Float32Array(nx * nz), A = new Float32Array(nx * nz);
+  for (var j = 0; j < nz; j++){
+    var z = z0 + j * dz;
+    var near = w.obstacles.filter(function(o){ return Math.abs(o.cz - z) < 4.5; });
+    for (var i = 0; i < nx; i++){
+      H[j * nx + i] = terrainHeight(w, cfg, xs[i], z, near);
+      var a = 1; // contact shade around every cover
+      if (Math.abs(xs[i]) < 11) near.forEach(function(o){ var d = footprintGap(o, xs[i], z); if (d < 1.6) a *= 1 - 0.42 * Math.exp(-d / 0.38); });
+      A[j * nx + i] = a;
+    }
+  }
+  /* hollow shade: a point well below its neighbours sees less sky (cliff feet) */
+  for (var j2 = 3; j2 < nz - 3; j2++) for (var i2 = 2; i2 < nx - 2; i2++){
+    if (Math.abs(xs[i2]) < cfg.outerFrom) continue;
+    var q = j2 * nx + i2, up = (H[q - 2] + H[q + 2] + H[q - 3 * nx] + H[q + 3 * nx]) / 4 - H[q];
+    A[q] *= Math.max(0.55, Math.min(1.08, 1 - up * 0.20));
+  }
+  var N = new Float32Array(nx * nz * 3);
+  for (var j3 = 0; j3 < nz; j3++) for (var i3 = 0; i3 < nx; i3++){
+    var i0 = Math.max(0, i3 - 1), i1 = Math.min(nx - 1, i3 + 1), k0 = Math.max(0, j3 - 1), k1 = Math.min(nz - 1, j3 + 1);
+    var gx = (H[j3 * nx + i1] - H[j3 * nx + i0]) / (xs[i1] - xs[i0]), gz = (H[k1 * nx + i3] - H[k0 * nx + i3]) / ((k1 - k0) * dz), il = 1 / Math.hypot(gx, 1, gz), p3 = (j3 * nx + i3) * 3;
+    N[p3] = -gx * il; N[p3 + 1] = il; N[p3 + 2] = -gz * il;
+  }
+  /* cut into tiles so only what the camera sees is drawn; the strip the
+     player walks uses the cheap 'floor' shading, the sides use 'wall' */
+  var mats = { floor: terrainMaterial(cfg, 'floor'), wall: terrainMaterial(cfg, 'wall') };
+  var il0 = 0; while (xs[il0] < -cfg.outerFrom) il0++;
+  var parts = [[0, il0, 'wall'], [il0, nx - 1 - il0, 'floor'], [nx - 1 - il0, nx - 1, 'wall']], rows = 50;
+  for (var r = 0; r < nz - 1; r += rows) parts.forEach(function(pt){
+    var ra = r, rb = Math.min(nz - 1, r + rows), cw = pt[1] - pt[0] + 1, n = cw * (rb - ra + 1);
+    var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), ao = new Float32Array(n), idx = [], c = 0;
+    for (var jj = ra; jj <= rb; jj++) for (var ii = pt[0]; ii <= pt[1]; ii++, c++){
+      var s = jj * nx + ii;
+      pos[c * 3] = xs[ii]; pos[c * 3 + 1] = H[s]; pos[c * 3 + 2] = z0 + jj * dz;
+      nor[c * 3] = N[s * 3]; nor[c * 3 + 1] = N[s * 3 + 1]; nor[c * 3 + 2] = N[s * 3 + 2]; ao[c] = A[s];
+      if (jj < rb && ii < pt[1]) idx.push(c, c + cw, c + 1, c + 1, c + cw, c + cw + 1);
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('ao', new THREE.BufferAttribute(ao, 1));
+    g.setIndex(idx);
+    var me = new THREE.Mesh(g, mats[pt[2]]); me.receiveShadow = true; me.castShadow = pt[2] === 'wall'; me.name = 'terrain-' + pt[2]; me.userData.span = [z0 + ra * dz, z0 + rb * dz];
+    w.group.add(me);
+  });
+  buildTerrainLitter(w, cfg);
+}
+/* --- layered rock: a rounded block cut into beds, one welded surface --- */
+function mergeGeos(list){
+  var pos = [], idx = [], base = 0;
+  list.forEach(function(g){ var p = g.attributes.position.array, ix = g.index.array, i;
+    for (i = 0; i < p.length; i++) pos.push(p[i]); for (i = 0; i < ix.length; i++) idx.push(ix[i] + base); base += p.length / 3; });
+  var o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setIndex(idx); o.computeVertexNormals(); return o;
+}
+function rockLump(seed, hx, h, hz, ox, oz, yaw, beds, lod){
+  var NU = lod === 2 ? 6 : lod ? 11 : 26, NV = lod === 2 ? 3 : lod ? 6 : 16, pos = [], idx = [], c = Math.cos(yaw), s = Math.sin(yaw);
+  for (var j = 0; j <= NV; j++){
+    var v = j / NV; // foot (below the sand) -> shoulder -> top centre
+    var side = Math.min(1, v / 0.74), cap = Math.max(0, (v - 0.74) / 0.26);
+    var y = side * 0.94 + 0.06 * Math.sin(cap * Math.PI / 2);
+    var bed = y * beds + tHash(seed, 3) * 0.7, bi = Math.floor(bed), bf = bed - bi;
+    /* each bed bulges, and the seam between two beds is cut in */
+    var ledge = (0.87 + 0.13 * tHash(bi, seed)) * (1 - 0.07 * Math.pow(Math.abs(bf - 0.5) * 2, 5));
+    var taper = (1.0 - 0.30 * y * y) * ledge * (1 - cap);
+    for (var i = 0; i < NU; i++){
+      var a = i / NU * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      var sq = 1 / Math.pow(Math.pow(Math.abs(ca), 3.6) + Math.pow(Math.abs(sa), 3.6), 1 / 3.6);
+      var rough = 1 - 0.24 * tNoise(ca * 1.6 + seed * 7.1 + 20, sa * 1.6 + y * 0.9 + 20) - 0.11 * tNoise(ca * 5 + seed + 40, sa * 5 + bi * 3.7 + 40);
+      var px = ca * sq * hx * taper * rough, pz = sa * sq * hz * taper * rough;
+      var top = h * (1 - 0.16 * tNoise(px * 1.3 + seed, pz * 1.3 + 9) * tStep(0.5, 1, y));
+      pos.push(ox + px * c + pz * s, -0.12 + (top + 0.12) * y, oz - px * s + pz * c);
+      if (j < NV){ var p = j * NU + i, q = j * NU + (i + 1) % NU; idx.push(p, p + NU, q, q, p + NU, q + NU); }
+    }
+  }
+  var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+}
+var tRockGeos = null;
+function rockGeos(){
+  if (tRockGeos) return tRockGeos;
+  var cover = [], block = [];
+  for (var i = 0; i < 5; i++) cover.push(mergeGeos([
+    rockLump(i + 1, 0.98, 1.45, 0.95, 0, 0, i * 0.35, 4 + i % 3),
+    rockLump(i + 21, 0.40, 0.62 + 0.1 * (i % 3), 0.36, (i % 2 ? -1 : 1) * 0.62, -0.62, i, 3, 1),
+    rockLump(i + 41, 0.26, 0.34, 0.24, (i % 2 ? 1 : -1) * 0.66, -0.72, i * 2, 2, 1)]));
+  for (var k = 0; k < 3; k++){ var f = k % 2 ? -1 : 1; block.push(mergeGeos([
+    rockLump(k + 61, 1.25, 2.55, 1.02, -1.05 * f, 0.05, 0.12, 7),
+    rockLump(k + 71, 1.05, 1.75, 0.95, 0.85 * f, 0.08, -0.2, 5),
+    rockLump(k + 81, 0.75, 1.10, 0.80, 2.15 * f, -0.10, 0.3, 4),
+    rockLump(k + 91, 0.60, 0.72, 0.55, -2.35 * f, -0.35, 0.5, 3, 1)])); }
+  return (tRockGeos = { cover: cover, block: block });
+}
+/* a burnt-out car: one side profile with wheel arches and open windows */
+var tHulk = null;
+function hulkParts(){
+  if (tHulk) return tHulk;
+  var s = new THREE.Shape();
+  s.moveTo(-2.08, 0.36); s.lineTo(-2.12, 0.82); s.lineTo(-1.98, 0.94); s.lineTo(-1.42, 0.98); s.lineTo(-0.98, 1.40); s.lineTo(0.12, 1.43); s.lineTo(0.72, 0.99);
+  s.lineTo(1.75, 0.88); s.lineTo(2.08, 0.74); s.lineTo(2.12, 0.36); s.lineTo(1.75, 0.30);
+  s.absarc(1.33, 0.32, 0.42, 0, Math.PI, false); s.lineTo(-0.91, 0.27); s.absarc(-1.33, 0.32, 0.42, 0, Math.PI, false); s.lineTo(-2.08, 0.36);
+  [[[-1.20, 0.98], [-0.90, 1.31], [-0.46, 1.33], [-0.46, 0.98]], [[-0.34, 0.98], [-0.34, 1.33], [0.08, 1.34], [0.52, 0.98]]].forEach(function(q){
+    var h = new THREE.Path(); q.forEach(function(p, i){ i ? h.lineTo(p[0], p[1]) : h.moveTo(p[0], p[1]); }); h.closePath(); s.holes.push(h); });
+  var body = new THREE.ExtrudeGeometry(s, { depth: 1.62, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.07, bevelSegments: 1, curveSegments: 5 });
+  body.translate(0, 0, -0.81); body.rotateY(-Math.PI / 2); // profile axis -> z, width -> x
+  var tyre = new THREE.TorusGeometry(0.25, 0.10, 6, 12); tyre.rotateY(Math.PI / 2);
+  var hub = new THREE.CylinderGeometry(0.17, 0.17, 0.12, 10); hub.rotateZ(Math.PI / 2);
+  function glass(z0, y0, z1, y1){ // the charred windscreen openings
+    var g = new THREE.PlaneGeometry(1.34, Math.hypot(z1 - z0, y1 - y0) * 0.80), n = Math.atan2(y1 - y0, z1 - z0);
+    g.rotateX(-n - Math.PI / 2 + Math.PI); g.translate(0, (y0 + y1) / 2, (z0 + z1) / 2); return g; }
+  var dark = new THREE.MeshBasicMaterial({ color: 0x15110e, side: THREE.DoubleSide });
+  return (tHulk = { body: body, tyre: tyre, hub: hub, dark: dark, front: glass(0.17, 1.51, 0.80, 1.05), rear: glass(-1.49, 1.04, -1.03, 1.48),
+    mats: [0x747a76, 0x86543c, 0x958a6c, 0x6a6a58].map(function(c){ return terrainMaterial(TERRAIN[3], 'rust', { body: c }); }),
+    tyreMat: new THREE.MeshLambertMaterial({ color: 0x2b2521 }) });
+}
+var tRockMat = null;
+function terrainRockMat(){ return tRockMat || (tRockMat = terrainMaterial(TERRAIN[3], 'rock')); }
+/* loose stones and dry tufts: two instanced batches per 60 m of street */
+function buildTerrainLitter(w, cfg){
+  var stone = rockLump(131, 0.5, 0.55, 0.42, 0, 0, 0, 2, 2); stone.computeVertexNormals();
+  var bl = [], N = 13;
+  for (var b = 0; b < N; b++){ var a = b * 2.4, r = 0.25 + 0.75 * tHash(b, 5), hh = 0.55 + 0.45 * tHash(b, 6), cx = Math.cos(a), cz = Math.sin(a), wd = 0.035;
+    bl.push(-cz * wd, 0, cx * wd, cz * wd, 0, -cx * wd, cx * 0.42 * r, hh * (1.1 - 0.5 * r), cz * 0.42 * r); }
+  var tuft = new THREE.BufferGeometry(); tuft.setAttribute('position', new THREE.Float32BufferAttribute(bl, 3));
+  var up = []; for (var u = 0; u < N * 3; u++) up.push(0, 1, 0); tuft.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3));
+  var tuftMat = new THREE.MeshLambertMaterial({ color: 0x8d7a48, side: THREE.DoubleSide });
+  var M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), Sc = new THREE.Vector3();
+  for (var seg = 0; seg < 4; seg++){
+    var zs = -20 + seg * 60, lists = [[], []];
+    for (var i = 0; i < 520; i++){
+      var h1 = tHash(i, seg * 7 + 1), h2 = tHash(i, seg * 7 + 2), h3 = tHash(i, seg * 7 + 3), h4 = tHash(i, seg * 7 + 4);
+      var z = zs + h1 * 60, grass = i < 150, x = (h4 < 0.5 ? -1 : 1) * (grass ? 9.0 + h2 * h2 * 13 : 2.6 + h2 * 13);
+      if (tNoise(x * 0.16 + 5, z * 0.16) < (grass ? 0.50 : 0.42)) continue; // gathered in patches
+      var near = w.obstacles.filter(function(o){ return Math.abs(o.cz - z) < 4.5; });
+      if (near.some(function(o){ return footprintGap(o, x, z) < 0.12; })) continue;
+      if (Math.abs(terrainHeight(w, cfg, x + 0.5, z, near) - terrainHeight(w, cfg, x - 0.5, z, near)) > 0.9) continue; // not on a cliff
+      var sc = grass ? 0.55 + 0.75 * h3 : (Math.abs(x) < 8.7 ? 0.10 + 0.16 * h3 : 0.16 + 0.75 * h3 * h3 * h3);
+      E.set(0, h3 * 19, 0); Q.setFromEuler(E); V.set(x, terrainHeight(w, cfg, x, z, near) - (grass ? 0.02 : 0), z); Sc.set(sc, sc, sc);
+      lists[grass ? 1 : 0].push(M.compose(V, Q, Sc).clone());
+    }
+    lists.forEach(function(l, k){
+      var im = new THREE.InstancedMesh(k ? tuft : stone, k ? tuftMat : terrainRockMat(), Math.max(1, l.length));
+      l.forEach(function(mm, n){ im.setMatrixAt(n, mm); }); im.count = l.length;
+      im.frustumCulled = false; im.castShadow = !k; im.receiveShadow = true; im.userData.span = [zs, zs + 60]; im.name = 'terrain-litter';
+      w.group.add(im);
+    });
+  }
+}
+/* --- sky: haze to zenith, a low sun, two ranks of far mesas and one
+   landmark arch straight ahead (a painted strip on the dome) --- */
+function skyStrip(cfg){ // 120 degrees wide, 20 high; bottom edge = 0 degrees
+  var W0 = 2048, H0 = 512, c = document.createElement('canvas'); c.width = W0; c.height = H0;
+  var g = c.getContext('2d'), X = function(a){ return W0 / 2 - a * W0 / 120; }, Y = function(e){ return H0 - e * H0 / 20; };
+  function rough(a, s){ return (tNoise(a * 0.9 + s, s) - 0.5) * 0.9 + (tNoise(a * 3.1 + s, s + 5) - 0.5) * 0.35; }
+  function mesa(a0, a1, top, seed, step){ // a flat-topped block with a talus slope
+    g.beginPath(); g.moveTo(X(a0 - 3.0), Y(0));
+    g.lineTo(X(a0 - 0.5), Y(top * 0.52)); g.lineTo(X(a0), Y(top * 0.62));
+    g.lineTo(X(a0 + 0.25), Y(top - step)); g.lineTo(X(a0 + (a1 - a0) * 0.22), Y(top - step * 0.9)); g.lineTo(X(a0 + (a1 - a0) * 0.25), Y(top));
+    for (var a = a0 + (a1 - a0) * 0.25; a < a1; a += 0.22) g.lineTo(X(a), Y(top + rough(a, seed) * 0.22));
+    g.lineTo(X(a1), Y(top)); g.lineTo(X(a1 + 0.3), Y(top * 0.60)); g.lineTo(X(a1 + 0.9), Y(top * 0.50)); g.lineTo(X(a1 + 3.6), Y(0)); g.closePath(); g.fill();
+  }
+  function beds(e0, e1, alpha){ // horizontal rock beds, only over what is already painted
+    g.save(); g.globalCompositeOperation = 'source-atop';
+    for (var e = e0, i = 0; e < e1; i++){ var t = 0.12 + 0.42 * tHash(i, 77); g.fillStyle = tHash(i, 78) < 0.5 ? 'rgba(96,52,36,' + alpha + ')' : 'rgba(255,214,160,' + alpha * 0.7 + ')';
+      g.beginPath(); for (var a = -60; a <= 60; a += 1) g.lineTo(X(a), Y(e + (tNoise(a * 0.25, 3) - 0.5) * 0.35)); for (a = 60; a >= -60; a -= 1) g.lineTo(X(a), Y(e + t + (tNoise(a * 0.25, 3) - 0.5) * 0.35)); g.fill(); e += t + 0.18 + 0.3 * tHash(i, 79); }
+    g.restore();
+  }
+  g.fillStyle = 'rgba(176,136,112,0.62)';
+  mesa(-58, -43, 7.2, 1, 1.1); mesa(-37, -29, 5.4, 2, 0.8); mesa(-22, -12.5, 8.2, 3, 1.4); mesa(12, 16, 6.4, 4, 0.8); mesa(21, 33, 8.8, 5, 1.5); mesa(41, 56, 6.6, 6, 1.0);
+  beds(1, 9, 0.10);
+  g.fillStyle = 'rgba(158,104,76,1)';
+  /* the arch: a heavy leg, a slim leg and a sagging span */
+  var A = [[-8.6,0],[-6.9,3.6],[-6.6,6.0],[-6.9,7.6],[-6.0,9.6],[-4.4,11.0],[-1.8,12.0],[0.6,12.2],[2.6,11.7],[4.0,10.5],[4.7,8.6],[4.9,6.2],[5.3,3.6],[6.9,0]],
+      B = [[3.1,0],[2.9,3.4],[2.75,5.8],[2.1,8.0],[0.7,9.5],[-0.9,9.9],[-2.3,9.0],[-3.0,7.0],[-3.1,4.4],[-2.6,2.2],[-2.2,0]];
+  g.beginPath();
+  function run(P0, s, first){ for (var i = 0; i < P0.length - 1; i++) for (var k = 0; k < 8; k++){ var t = k / 8, a = (P0[i][0] + (P0[i + 1][0] - P0[i][0]) * t) * 1.12, e = (P0[i][1] + (P0[i + 1][1] - P0[i][1]) * t) * 0.76, n = (tNoise(i * 1.7 + t * 1.7, s) - 0.5) * 0.7 + (tNoise(i * 6 + t * 6, s + 9) - 0.5) * 0.22;
+    (first && !i && !k) ? g.moveTo(X(a + n), Y(e)) : g.lineTo(X(a + n * 0.8), Y(e + n * 0.35)); } }
+  run(A, 3, true); run(B, 8, false); g.closePath(); g.fill();
+  mesa(-11.5, -8.2, 3.2, 8, 0.5); mesa(9.5, 11.2, 5.0, 9, 0.6);
+  g.save(); g.globalCompositeOperation = 'source-atop'; // light from the left, shade on the right-hand faces
+  var lg = g.createLinearGradient(X(8), 0, X(-9), 0); lg.addColorStop(0, 'rgba(255,196,130,0.40)'); lg.addColorStop(0.5, 'rgba(255,196,130,0.05)'); lg.addColorStop(1, 'rgba(70,40,40,0.28)'); g.fillStyle = lg; g.fillRect(X(12), 0, X(-12) - X(12), H0); g.restore();
+  beds(2, 12.5, 0.13);
+  var im = g.getImageData(0, 0, W0, H0), d = im.data; // melt the foot into the haze
+  for (var y = 0; y < H0; y++){ var e2 = (H0 - y) * 20 / H0, k2 = smooth01((e2 - 0.6) / 4.6); for (var x = 0; x < W0; x++) d[(y * W0 + x) * 4 + 3] *= k2; }
+  g.putImageData(im, 0, 0);
+  var t2 = new THREE.CanvasTexture(c); t2.generateMipmaps = false; t2.minFilter = THREE.LinearFilter; return t2;
+}
+function buildTerrainSky(w, cfg){
+  var mat = new THREE.ShaderMaterial({ depthWrite: false, side: THREE.BackSide,
+    uniforms: { tN: { value: tNoiseTex }, tS: { value: skyStrip(cfg) }, cTop: { value: new THREE.Color(cfg.skyTop) }, cMid: { value: new THREE.Color(cfg.skyMid) }, cHaze: { value: new THREE.Color(w.env.bg) },
+                uDust: { value: 0 }, uSun: { value: new THREE.Vector3().fromArray(w.env.sunPos).normalize() } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
+    fragmentShader: [
+      'uniform sampler2D tN, tS; uniform vec3 cTop, cMid, cHaze, uSun; uniform float uDust; varying vec3 vD;',
+      'void main(){ vec3 d = normalize(vD); float el = degrees(asin(clamp(d.y, -1.0, 1.0))), az = degrees(atan(d.x, d.z));',
+      ' vec3 c = mix(cHaze, cMid, smoothstep(3.5, 9.0, el)); c = mix(c, cTop, smoothstep(5.5, 24.0, el));',
+      ' float st = texture2D(tN, vec2(az * 0.0006 + el * 0.0012, el * 0.0040)).g * 0.65 + texture2D(tN, vec2(az * 0.0021, el * 0.0110 + 0.3)).b * 0.35; c = mix(c, cMid * 1.10, smoothstep(0.44, 0.70, st) * 0.5 * smoothstep(6.0, 12.0, el));',
+      ' float sd = max(0.0, dot(d, uSun)); c += vec3(0.9, 0.70, 0.42) * pow(sd, 5.0) * 0.22;',
+      ' vec4 s = texture2D(tS, clamp(vec2(0.5 - az / 120.0, el / 20.0), 0.0, 1.0)); c = mix(c, mix(s.rgb, cHaze, 0.28), s.a * step(0.0, el) * step(el, 19.9) * (1.0 - 0.95 * min(1.0, uDust * 1.05)));',
+      ' gl_FragColor = vec4(c, 1.0); }'].join('\n') });
+  var sky = new THREE.Mesh(new THREE.SphereGeometry(50, 24, 16), mat);
+  sky.frustumCulled = false; sky.renderOrder = 1; sky.name = 'terrain-sky'; // after the ground: hidden pixels cost nothing
+  w.group.add(sky); w.sky = sky;
+}
+/* the actors' round shadow: soft-edged, and laid along the slope */
+var tSoftTex = null;
+function softShadow(m, on, rx){
+  if (!m.userData.hard) m.userData.hard = { map: null, sx: m.scale.x, sy: m.scale.y, op: m.material.opacity };
+  var h = m.userData.hard;
+  if (on && !tSoftTex){ var c = document.createElement('canvas'); c.width = c.height = 64; var g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.45, 'rgba(255,255,255,0.62)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); tSoftTex = new THREE.CanvasTexture(c); }
+  m.material.map = on ? tSoftTex : null; m.material.opacity = on ? 0.62 : h.op; m.material.color.setHex(on ? 0x24150c : 0x000000); m.material.needsUpdate = true;
+  m.scale.set(h.sx * (on ? 1.15 : 1), h.sy * (on ? 1.15 : 1), 1); m.rotation.x = -Math.PI / 2;
+}
+function slopeAt(z){ return Math.atan((groundY(z + 0.4) - groundY(z - 0.4)) / 0.8); }
+/* called by activateStage(): first visit builds the ground */
+function terrainActivate(i){
+  var w = stageWorlds[i], cfg = TERRAIN[i], on = !!(cfg && cfg.shadow);
+  if (cfg && !w.terrainBuilt){ w.terrainBuilt = true; buildTerrainSky(w, cfg); buildTerrainGround(w, cfg); }
+  softShadow(playerShadow, !!cfg);
+  if (cfg) w.enemies.forEach(function(e){ if (e.yOff) return; e.mesh.children.forEach(function(m){ if (m.geometry && m.geometry.type === 'CircleGeometry'){ if (!m.userData.hard) softShadow(m, true); e.softShadow = m; } }); });
+  sun.castShadow = on; sun.target.position.set(0, 0, 0); sun.target.updateMatrixWorld();
+  w.shadowAt = null; tSetRatio(tGuard.full);
+  if (on){
+    var c = sun.shadow.camera, s = cfg.shadow;
+    sun.shadow.mapSize.set(2048, 2048); c.left = -s.half; c.right = s.half; c.top = (s.back + s.ahead) / 2; c.bottom = -c.top; c.near = 1; c.far = 130;
+    sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; c.updateProjectionMatrix();
+  }
+}
+/* frame guard: when a terrain stage cannot hold about 40 frames a second,
+   the 3D picture (not the HUD) is drawn a little coarser, in steps.
+   Adding ?fps to the address shows the measured speed. */
+var tGuard = { full: renderer.getPixelRatio(), ratio: renderer.getPixelRatio(), n: 0, sum: 0, last: 0, fps: 0, el: null };
+function tSetRatio(v){ if (Math.abs(v - tGuard.ratio) < 0.01) return; tGuard.ratio = v; renderer.setPixelRatio(v); }
+function terrainGuard(on){
+  var G = tGuard, now = performance.now(), d = now - G.last; G.last = now;
+  if (/[?&]fps/.test(location.search)){
+    if (!G.el){ G.el = document.createElement('div'); G.el.style.cssText = 'position:absolute;left:8px;bottom:8px;z-index:99;padding:3px 8px;border-radius:9px;background:rgba(0,0,0,.6);color:#fff;font:12px sans-serif;pointer-events:none'; app.appendChild(G.el); }
+    if (d < 400) G.fps = G.fps ? G.fps * 0.95 + (1000 / Math.max(1, d)) * 0.05 : 1000 / Math.max(1, d);
+    if ((G.tick = (G.tick || 0) + 1) % 30 === 0) G.el.textContent = Math.round(G.fps) + ' fps / 解像度 ' + G.ratio.toFixed(2) + ' / 最大 ' + G.full.toFixed(2);
+  }
+  if (!on || S.phase !== 'play' || d > 400 || d <= 0){ G.n = G.sum = 0; return; } // a pause or a hidden tab is not slowness
+  G.n++; G.sum += d;
+  if (G.n < 75) return;
+  var avg = G.sum / G.n; G.n = G.sum = 0;
+  if (avg > 25 && G.ratio > 1) tSetRatio(Math.max(1, G.ratio * (avg > 40 ? 0.68 : 0.82)));
+}
+/* every frame, before the render. Nothing that casts a shadow moves, so
+   the shadow image is redrawn only when the player has walked on 8 m */
+function terrainFrame(){
+  var w = stageWorlds[curStage], cfg = TERRAIN[curStage];
+  terrainGuard(!!cfg);
+  if (!cfg) return;
+  playerShadow.rotation.x = -Math.PI / 2 - slopeAt(S.pz);
+  w.enemies.forEach(function(e){ if (e.softShadow && e.mesh.visible) e.softShadow.rotation.x = -Math.PI / 2 - slopeAt(e.z); });
+  if (w.sky) w.sky.material.uniforms.uDust.value = W.intensity;
+  w.group.children.forEach(function(m){ var sp = m.userData.span; if (sp) m.visible = sp[1] > S.pz - 16 && sp[0] < S.pz + (m.isInstancedMesh ? 55 : 86); }); // past the fog's end nothing is drawn
+  if (!cfg.shadow) return;
+  var s = cfg.shadow, at = Math.round(S.pz / s.step) * s.step;
+  if (w.shadowAt === at) return;
+  w.shadowAt = at;
+  var zc = at + (s.ahead - s.back) / 2, d = new THREE.Vector3().fromArray(w.env.sunPos).normalize().multiplyScalar(62);
+  sun.target.position.set(0, 0, zc); sun.target.updateMatrixWorld();
+  sun.position.set(d.x, d.y, zc + d.z);
+  renderer.shadowMap.needsUpdate = true;
+}
+
 /* ===== v1.13: STAGE 4 砂漠 (desert) build =====
    The new mechanic: TERRAIN ELEVATION. The route is straight (no
    centreline — pathX stays 0) but the ground undulates:
@@ -1861,111 +2273,48 @@ function makeCollapseBlocker(x, z){
    Weather: the sandstorm cycle (WEATHERS[3]).
    Everything is built into stageWorlds[3] (group hidden at the end);
    the globals are then pointed back at stage 1. */
-var desertRockMat = new THREE.MeshLambertMaterial({color:0x9a7a52});
-var desertRockMat2 = new THREE.MeshLambertMaterial({color:0x84683f});
-function desertGroundTexture(){
-  var c = document.createElement('canvas'); c.width = 512; c.height = 512;
-  var g = c.getContext('2d');
-  g.fillStyle = '#c7a668'; g.fillRect(0, 0, 512, 512);                       // sand base
-  for (var i = 0; i < 2400; i++){                                            // grain speckle
-    g.fillStyle = ['#bfa05e','#d2b478','#b28f4e','#dec088'][i % 4];
-    g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
-  }
-  g.strokeStyle = 'rgba(146,116,66,0.20)'; g.lineWidth = 2;                  // faint wind ripples
-  for (var r = 0; r < 22; r++){
-    g.beginPath();
-    for (var x = 0; x <= 512; x += 16) g.lineTo(x, r * 24 + Math.sin(x / 46 + r * 1.7) * 4);
-    g.stroke();
-  }
-  var t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 12); return t;
+/* v1.27: covers and blockers keep their v1.13 footprints, positions and
+   kinds — only the meshes are new. The blob shadow object stays (the
+   engine expects o.shadow) but is not drawn: real shadows replace it. */
+function terrainShape(meshes, x, z, rec){
+  var g = new THREE.Group(); meshes.forEach(function(m){ m.castShadow = m.receiveShadow = true; g.add(m); });
+  g.position.set(x, groundY(z), z); worldAdd(g);
+  var sh = blobShadow(1, 1, 0); sh.material.visible = false; sh.position.set(x, groundY(z) + 0.02, z); worldAdd(sh);
+  var o = {cx:x, cz:z, hx:rec.hx, hz:rec.hz, rot:0, kind:rec.kind, type:rec.kind,
+           cover:rec.cover, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
+           home:{cx:x, cz:z, rot:0}};
+  if (rec.losBlock) o.losBlock = true;
+  obstacles.push(o); if (rec.cover) covers.push(o);
+  return o;
 }
-/* a burnt-out vehicle hulk: a cover with a car-like footprint, but
-   kind 'wreck' (rockets explode on it without flipping it) */
-var wreckMats = [0x6e4526, 0x54402c, 0x75502e, 0x463628].map(function(col){ return new THREE.MeshLambertMaterial({color: col}); });
-var wreckDarkMat = new THREE.MeshLambertMaterial({color: 0x2c2622});
+/* a burnt-out car: kind 'wreck' (rockets explode on it without flipping it) */
 function makeWreck(x, z, k){
-  var g = new THREE.Group();
-  var mat = wreckMats[k % wreckMats.length];
-  var body = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.62, 4.2), mat); body.position.y = 0.52; g.add(body);
-  var cabin = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.55, 1.9), wreckDarkMat); cabin.position.set(0, 1.08, -0.25); cabin.rotation.x = 0.06; g.add(cabin);
-  var hood = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.3, 1.1), mat); hood.position.set(0, 0.72, 1.75); hood.rotation.x = -0.18; g.add(hood);
-  var wheelGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 10);
-  [[-0.85, 1.35], [0.85, 1.35], [-0.85, -1.35]].forEach(function(wp){ // one wheel is gone — it is a wreck
-    var wh = new THREE.Mesh(wheelGeo, wreckDarkMat);
-    wh.rotation.z = Math.PI / 2; wh.position.set(wp[0], 0.30, wp[1]); g.add(wh);
+  var H = hulkParts(), mat = H.mats[k % H.mats.length], car = new THREE.Group(), all = [];
+  function add(g, m){ var me = new THREE.Mesh(g, m); me.castShadow = me.receiveShadow = true; car.add(me); all.push(me); return me; }
+  add(H.body, mat); add(H.front, H.dark); add(H.rear, H.dark);
+  [[-0.80, 1.33], [0.80, 1.33], [-0.80, -1.33], [0.80, -1.33]].forEach(function(p, i){
+    if (i === (k * 3) % 4) return; // one wheel is gone — it is a wreck
+    add(H.tyre, H.tyreMat).position.set(p[0], 0.33, p[1]); add(H.hub, mat).position.set(p[0], 0.33, p[1]);
   });
-  g.position.set(x, groundY(z), z); worldAdd(g);
-  var sh = blobShadow(1.3, 2.4, 0.30); sh.position.set(x, groundY(z) + 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:0.95, hz:2.15, rot:0, kind:'wreck', type:'wreck',
-           cover:true, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o); covers.push(o);
-  return o;
+  car.position.y = -0.10; car.rotation.set(k % 2 ? 0.035 : -0.03, 0, (k * 3) % 4 < 2 ? 0.045 : -0.045); // settled toward the missing wheel
+  return terrainShape([car], x, z, {hx:0.95, hz:2.15, kind:'wreck', cover:true});
 }
-/* a stage-2 rock, lifted onto the desert terrain — with the jungle
-   moss cap hidden (a green disc on a desert rock reads wrong) */
 function makeDesertRock(x, z, s){
-  var o = makeRock(x, z, s);
-  o.mesh.position.y = groundY(z);
-  if (o.shadow) o.shadow.position.y = groundY(z) + 0.02;
-  o.mesh.children.forEach(function(ch){ if (ch.geometry && ch.geometry.type === 'SphereGeometry') ch.visible = false; });
-  return o;
+  var i = Math.floor(tHash(Math.round(x * 10), Math.round(z * 10)) * 5);
+  var m = new THREE.Mesh(rockGeos().cover[i], terrainRockMat()); m.scale.setScalar(s);
+  return terrainShape([m], x, z, {hx:0.95 * s, hz:0.95 * s, kind:'rock', cover:true});
 }
-/* a large rock formation ON the centre path: blocker + LOS block,
-   NOT a cover (the desert's collapsed ruin) */
+/* a large rock formation ON the centre path: blocker + LOS block, NOT a cover */
+var rockBlockN = 0;
 function makeRockBlocker(x, z){
-  var g = new THREE.Group();
-  var parts = [[-1.9, 1.05, 0, 1.25], [-0.5, 1.45, 0.2, 1.55], [1.0, 1.2, -0.15, 1.35], [2.2, 0.8, 0.25, 0.95], [0.3, 2.0, 0.1, 1.0]];
-  parts.forEach(function(p, i){
-    var r = new THREE.Mesh(new THREE.DodecahedronGeometry(p[3], 0), i % 2 ? desertRockMat2 : desertRockMat);
-    r.scale.y = 0.85; r.position.set(p[0], p[1] * 0.62, p[2]); r.rotation.y = i * 1.3; g.add(r);
-  });
-  g.position.set(x, groundY(z), z); worldAdd(g);
-  var sh = blobShadow(3.1, 1.5, 0.30); sh.position.set(x, groundY(z) + 0.02, z); worldAdd(sh);
-  var o = {cx:x, cz:z, hx:2.9, hz:1.15, rot:0, kind:'rockface', type:'rockface',
-           cover:false, losBlock:true, mesh:g, pivot:0, shadow:sh, flipped:false, flipAnim:null,
-           home:{cx:x, cz:z, rot:0}};
-  obstacles.push(o);
-  return o;
+  return terrainShape([new THREE.Mesh(rockGeos().block[rockBlockN++ % 3], terrainRockMat())], x, z, {hx:2.9, hz:1.15, kind:'rockface', cover:false, losBlock:true});
 }
 (function buildDesert(){
   var w = stageWorlds[3];
   buildGroup = w.group; pathIdx = 3;
   obstacles = w.obstacles; covers = w.covers; enemies = w.enemies;
-  /* ground: one wide sand plane DISPLACED to desertHeightAt — the
-     height function of z only, so the dune ridges run straight across
-     the whole width and the visual crest is exactly the LOS crest */
-  var gGeo = new THREE.PlaneGeometry(52, P.STREET_LEN + 100, 16, 150);
-  gGeo.rotateX(-Math.PI / 2);
-  var gPos = gGeo.attributes.position, gCentreZ = P.STREET_LEN / 2 - 20;
-  for (var vi = 0; vi < gPos.count; vi++) gPos.setY(vi, desertHeightAt(gPos.getZ(vi) + gCentreZ));
-  gGeo.computeVertexNormals();
-  var ground = new THREE.Mesh(gGeo, new THREE.MeshLambertMaterial({map: desertGroundTexture()}));
-  ground.position.set(0, 0, gCentreZ); worldAdd(ground);
-  /* distant dune ridges + scattered rocks + dry shrubs (scenery only,
-     beyond the |x| = 8.55 play clamp; bases sit on the same height
-     function so nothing floats) */
-  for (var dz2 = -24; dz2 < P.STREET_LEN + 30; dz2 += 9 + Math.random() * 8){
-    for (var sd = -1; sd <= 1; sd += 2){
-      if (Math.random() < 0.55){
-        var dune = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 7, 10, 7), new THREE.MeshLambertMaterial({color: 0xbd9a5e}));
-        dune.scale.y = 0.32;
-        dune.position.set(sd * (19 + Math.random() * 9), groundY(dz2) - 0.4, dz2);
-        worldAdd(dune);
-      }
-      if (Math.random() < 0.7){
-        var srock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.7 + Math.random() * 0.9, 0), Math.random() < 0.5 ? desertRockMat : desertRockMat2);
-        srock.scale.y = 0.75;
-        srock.position.set(sd * (10.6 + Math.random() * 2.4), groundY(dz2) + 0.25, dz2 + 2);
-        worldAdd(srock);
-      }
-      if (Math.random() < 0.4){
-        var shrub = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.0, 6), new THREE.MeshLambertMaterial({color: 0x6b6136}));
-        shrub.position.set(sd * (9.9 + Math.random() * 1.4), groundY(dz2) + 0.45, dz2 + 4);
-        worldAdd(shrub);
-      }
-    }
-  }
+  /* v1.27: ground, dunes, mesas, stones, tufts and sky come from TERRAIN[3]
+     (built on the first visit, see terrainActivate) */
   /* cover chains: stage 1's 9.5 m rhythm — rocks and wrecks in an
      8-slot pattern; edge chains ON their lane lines, the centre chain
      flanking the open path at |x| = P.CENTRE_COVER_X, alternating */
@@ -1991,15 +2340,13 @@ function makeRockBlocker(x, z){
      crest's approach). Both edge lanes stay fully passable. */
   makeRockBlocker(0, 60.5); makeRockBlocker(0, 97.25); makeRockBlocker(0, 135.25);
   /* goal gate: rock pillars + the gold bar, standing on the terrain */
-  [-1, 1].forEach(function(sd3){
-    var post = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1, 0), desertRockMat2);
-    post.scale.y = 2.6;
-    post.position.set(sd3 * 8.8, groundY(P.STREET_LEN) + 2.4, P.STREET_LEN); worldAdd(post);
+  [-1, 1].forEach(function(sd3, i){
+    var post = new THREE.Mesh(mergeGeos([rockLump(201 + i, 1.0, 6.7, 0.95, 0, 0, i * 0.6, 11), rockLump(211 + i, 0.75, 1.5, 0.7, sd3 * 0.95, -0.4, 1, 4)]), terrainRockMat());
+    post.castShadow = post.receiveShadow = true;
+    post.position.set(sd3 * 9.4, groundY(P.STREET_LEN), P.STREET_LEN); worldAdd(post);
   });
   var gbar4 = new THREE.Mesh(new THREE.BoxGeometry(17.9, 0.3, 0.3), new THREE.MeshBasicMaterial({color: 0xffd257}));
   gbar4.position.set(0, groundY(P.STREET_LEN) + 6, P.STREET_LEN); worldAdd(gbar4);
-  var glow4 = new THREE.Mesh(new THREE.PlaneGeometry(52, 28), new THREE.MeshBasicMaterial({color: 0xffe9bb, transparent: true, opacity: 0.35, fog: false}));
-  glow4.position.set(0, groundY(P.STREET_LEN + 42) + 10, P.STREET_LEN + 42); worldAdd(glow4);
   /* enemies: the same five sprite types, 11 total, same wave order as
      stages 1-3 (agent -> agent -> agent -> sniper -> agent -> runner
      -> launcher -> heavy -> agent -> sniper -> agent), spread
@@ -6512,6 +6859,7 @@ function loop(){
     if (vis) e.marker.position.set(e.mesh.position.x, e.mesh.position.y, e.z); // v1.13: the marker ring sits on the terrain
   });
   updateCompanionVisual(dt); // v1.7: the equipped companion travels with the player
+  terrainFrame(); // v1.27
   renderer.render(scene, camera);
 }
 
